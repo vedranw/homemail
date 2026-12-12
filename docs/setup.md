@@ -37,7 +37,7 @@ docker compose --profile app down                  # stop everything (the mail s
 
 The image is built in two stages: a Go image compiles a static binary, and
 the final image holds only that binary on a minimal base without a shell
-(about 35 MB), running as a non-root user. It is there for amd64 and arm64
+(about 40 MB), running as a non-root user. It is there for amd64 and arm64
 (a Raspberry Pi 4 or 5, say). The web interface and the database
 migrations are inside the binary. The server is published on `127.0.0.1`
 only; to reach it from other devices, see below. `HOMEMAIL_PORT` in `.env`
