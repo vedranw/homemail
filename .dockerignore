@@ -1,8 +1,11 @@
 # What "docker build" does not send to the builder. Everything else in the
 # project folder would be copied into the build stage.
 
-# Secrets: must never end up in an image layer.
+# Secrets and backups of the mail: must never end up in an image layer.
 .env
+.env.*
+*.dump
+secret.key*
 
 # Not needed to build, and only slows the build down.
 .git

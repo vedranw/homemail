@@ -3,6 +3,12 @@ docs-faze/
 
 # Secrets: real credentials live here, never in Git
 .env
+.env.*
+!.env.example
+
+# Backups of the database and the secret key (docs/setup.md): your mail
+*.dump
+secret.key*
 
 # Build output and scratch space
 /bin/
