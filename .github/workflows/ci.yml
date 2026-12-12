@@ -1,6 +1,6 @@
 # Checks every push to main and every pull request: formatting, go vet, all
 # tests (with a real Postgres for the store package), the JavaScript syntax,
-# known vulnerabilities and the Docker build. A red mark on GitHub means one
+# known vulnerabilities, secrets in the history and the Docker build. A red mark on GitHub means one
 # of them failed. Once a week it runs on main by itself too, since a
 # vulnerability can be found in code that did not change.
 name: CI
@@ -103,6 +103,24 @@ jobs:
 
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  # Passwords, tokens and keys that should never be in the repository, in
+  # every commit (a secret added and removed again is still in the history).
+  # The rules are gitleaks' own, with the exceptions in .gitleaks.toml.
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the whole history
+          persist-credentials: false
+
+      - name: gitleaks
+        run: |
+          docker run --rm -v "$PWD:/repo" \
+            ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --config /repo/.gitleaks.toml --redact --no-banner
 
   docker:
     runs-on: ubuntu-24.04

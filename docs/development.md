@@ -46,7 +46,9 @@ go test ./...
 GitHub Actions runs the same checks on every push to `main` and on every pull
 request (`.github/workflows/ci.yml`): gofmt, go vet, the tests with the race
 detector against a throwaway Postgres, the JavaScript syntax, known
-vulnerabilities in Go and the modules (`govulncheck`), and the Docker build.
+vulnerabilities in Go and the modules (`govulncheck`), secrets anywhere in
+the history (`gitleaks`, with the exceptions in `.gitleaks.toml`), and the
+Docker build.
 It also runs once a week on its own, since a vulnerability can be found in
 code that did not change; the fix is then usually a newer Go or module
 version (`go get go@<version>`, `go get -u ./...`, and the `golang` image in
