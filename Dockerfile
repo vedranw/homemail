@@ -8,7 +8,7 @@
 #   docker build -t homemail .
 
 # --- Stage 1: build ----------------------------------------------------------
-FROM golang:1.27.4-alpine AS build
+FROM golang:1.27.5-alpine AS build
 
 WORKDIR /src
 
