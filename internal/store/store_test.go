@@ -143,6 +143,23 @@ func TestMailboxes(t *testing.T) {
 		t.Errorf("mailbox after update = %+v, want id %d, uidvalidity 77, last_uid %d, synced", got, mb.ID, uint32(maxUID))
 	}
 
+	// Nor write the row: every sync upserts each mailbox. Postgres gives
+	// each new version of a row a new xmin.
+	version := func() string {
+		var xmin string
+		if err := s.pool.QueryRow(ctx, `SELECT xmin::text FROM mailboxes WHERE id = $1`, mb.ID).Scan(&xmin); err != nil {
+			t.Fatal(err)
+		}
+		return xmin
+	}
+	before := version()
+	if _, err := s.UpsertMailbox(ctx, accountID, "INBOX"); err != nil {
+		t.Fatal(err)
+	}
+	if after := version(); after != before {
+		t.Errorf("upserting an existing mailbox wrote its row (xmin %s, then %s)", before, after)
+	}
+
 	if err := s.UpdateMailboxState(ctx, 999999, 1, 1); !errors.Is(err, ErrNotFound) {
 		t.Errorf("UpdateMailboxState of unknown mailbox: error = %v, want ErrNotFound", err)
 	}

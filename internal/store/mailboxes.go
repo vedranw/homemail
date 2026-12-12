@@ -57,15 +57,24 @@ func (s *Store) UpsertAccount(ctx context.Context, email, imapHost string) (int6
 // UpsertMailbox returns the mailbox with this name, creating it if needed.
 // Existing sync state is left untouched.
 func (s *Store) UpsertMailbox(ctx context.Context, accountID int64, name string) (Mailbox, error) {
-	// DO NOTHING would return no row on conflict. The no-op update makes
-	// RETURNING work in both cases without changing anything.
+	// Almost always the mailbox is there: every sync asks for each one. A
+	// read then suffices, where the upsert below would write the row anew
+	// each time, even with nothing changed.
+	mb, err := s.GetMailbox(ctx, accountID, name)
+	if !errors.Is(err, ErrNotFound) {
+		return mb, err
+	}
+
+	// DO NOTHING would return no row on conflict, when another sync made the
+	// mailbox meanwhile. The no-op update makes RETURNING work in both cases
+	// without changing anything.
 	row := s.pool.QueryRow(ctx, `
 		INSERT INTO mailboxes (account_id, name) VALUES ($1, $2)
 		ON CONFLICT (account_id, name) DO UPDATE SET name = EXCLUDED.name
 		RETURNING `+mailboxColumns,
 		accountID, name)
 
-	mb, err := scanMailbox(row)
+	mb, err = scanMailbox(row)
 	if err != nil {
 		return Mailbox{}, fmt.Errorf("upsert mailbox %q: %w", name, err)
 	}
