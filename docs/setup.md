@@ -11,12 +11,13 @@
 
 ## With Docker
 
-Docker builds the program and runs it next to Postgres.
+Docker runs the image of the newest release, `ghcr.io/vedranw/homemail`,
+next to Postgres. In a clone of the repository:
 
 ```
 cp .env.example .env                  # then fill in POSTGRES_PASSWORD
 chmod 600 .env                        # .env holds secrets and is never committed
-docker compose --profile app up -d    # builds the image the first time
+docker compose --profile app up -d    # downloads the image the first time
 docker compose --profile app logs homemail | grep setup_code   # the one-time setup code
 ```
 
@@ -25,21 +26,95 @@ Then open `http://localhost:8080` and create your login, see
 account. Useful commands:
 
 ```
-docker compose --profile app logs -f homemail     # follow the server's log
-docker compose exec homemail /homemail list     # any command, inside the container
-docker compose --profile app up -d --build          # rebuild after pulling changes
-docker compose exec homemail /homemail version  # which version runs
-docker compose --profile app down                   # stop everything (the mail stays in the volume)
+docker compose --profile app logs -f homemail      # follow the server's log
+docker compose exec homemail /homemail list        # any command, inside the container
+docker compose exec homemail /homemail version     # which version runs
+docker compose --profile app pull                  # get the newest release,
+docker compose --profile app up -d                 #   and run it
+docker compose --profile app up -d --build         # build the image from the source here instead
+docker compose --profile app down                  # stop everything (the mail stays in the volume)
 ```
 
 The image is built in two stages: a Go image compiles a static binary, and
 the final image holds only that binary on a minimal base without a shell
-(about 35 MB), running as a non-root user. The web interface and the database
+(about 35 MB), running as a non-root user. It is there for amd64 and arm64
+(a Raspberry Pi 4 or 5, say). The web interface and the database
 migrations are inside the binary. The server is published on `127.0.0.1`
 only; to reach it from other devices, see below. `HOMEMAIL_PORT` in `.env`
 picks another port than 8080. The database URL is set by
 `docker-compose.yml`, so a `POSTGRES_PASSWORD` with characters such as
 `@ : /` must be URL-encoded there.
+
+## On a home server
+
+A small machine at home that is always on (an old PC, a thin client, a
+Raspberry Pi) runs the released image; nothing is built there. It needs
+Docker with Compose and two files of the repository, not the whole of it:
+
+```
+mkdir ~/homemail && cd ~/homemail
+curl -fsSLO https://raw.githubusercontent.com/vedranw/homemail/main/docker-compose.yml
+curl -fsSL https://raw.githubusercontent.com/vedranw/homemail/main/.env.example -o .env
+chmod 600 .env
+openssl rand -hex 24                  # a database password, for POSTGRES_PASSWORD
+```
+
+In `.env`, besides `POSTGRES_PASSWORD`:
+
+```
+COMPOSE_PROFILES=app                  # every docker compose command includes HomeMail
+HOMEMAIL_BIND=192.168.1.50            # this machine's address on the home network
+```
+
+Give the machine that address for good: most routers can reserve one for
+it (a DHCP reservation). Then:
+
+```
+docker compose pull
+docker compose up -d
+docker compose logs homemail | grep setup_code
+```
+
+and open `http://192.168.1.50:8080` on any device at home. An IP address
+is let in as it is; to use a name, such as `http://homeserver.local:8080`,
+set it as `PUBLIC_URL` too. The server starts again with the machine.
+
+Nothing here is reachable from the internet, as long as the router does
+not forward the port. Note that Docker publishes it past a firewall such as
+ufw: `HOMEMAIL_BIND` decides who reaches it, not ufw's rules. Inside the
+home network the connection is plain HTTP, readable by anyone on the same
+network, and browsers allow installing the app and notifications only over
+HTTPS: for those, and for using it away from home, put
+[Tailscale](#reaching-it-from-your-phone) in front of it.
+
+**Updating** to the newest release; the database is migrated when the new
+version starts:
+
+```
+docker compose pull && docker compose up -d
+```
+
+`HOMEMAIL_VERSION=0.4` in `.env` stays on 0.4 and takes only its fixes;
+`0.4.1` stays on that one.
+
+**Backing up** the database and the [secret key](#the-secret-key), which
+belong together:
+
+```
+docker compose exec postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > homemail-$(date +%F).dump
+docker compose cp homemail:/data/secret.key ./secret.key.backup
+```
+
+Keep both somewhere other than this machine. To restore, or to move from
+another machine, start the database alone, load the dump into it, and put
+the content of the key file into `SECRET_KEY` in `.env` (or that machine's
+`SECRET_KEY`, if it had one):
+
+```
+docker compose up -d postgres
+docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < homemail-2026-12-12.dump
+docker compose up -d
+```
 
 ## Without Docker, for development
 

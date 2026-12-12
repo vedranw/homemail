@@ -6,9 +6,13 @@
 # has almost nothing an attacker could use.
 #
 #   docker build -t homemail .
+#
+# The releases publish it for amd64 and arm64 (see release.yml). The build
+# stage runs on the builder's own platform and Go compiles for the target,
+# so no emulation is needed.
 
 # --- Stage 1: build ----------------------------------------------------------
-FROM golang:1.27.5-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
 
 WORKDIR /src
 
@@ -23,10 +27,13 @@ COPY . .
 # builder, so Go cannot find it out by itself; without it, "dev".
 #   docker build --build-arg VERSION=$(git describe --tags) -t homemail .
 ARG VERSION=
+# The platform the image is for, set by docker build (linux and amd64 or
+# arm64).
+ARG TARGETOS TARGETARCH
 # CGO_ENABLED=0: pure Go, no C libraries, so the binary runs on any Linux.
 # -trimpath drops the build machine's paths; -s -w drop debug symbols; -X
 # writes the version in.
-RUN CGO_ENABLED=0 go build -trimpath \
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags="-s -w -X github.com/vedranw/homemail/internal/version.Version=${VERSION}" \
     -o /out/homemail ./cmd/homemail
 # The folder for the secret key; the final image has no shell to make it.
@@ -36,6 +43,13 @@ RUN mkdir -p /out/data
 # distroless/static: CA certificates (needed for TLS to the mail server),
 # time zone data and a non-root user, and no shell or package manager.
 FROM gcr.io/distroless/static-debian12:nonroot
+
+# Where the image comes from; GitHub shows the package on the repository's
+# page because of the source.
+LABEL org.opencontainers.image.title="HomeMail" \
+      org.opencontainers.image.description="Fast webmail for any IMAP account, on your own server" \
+      org.opencontainers.image.source="https://github.com/vedranw/homemail" \
+      org.opencontainers.image.licenses="MIT"
 
 COPY --from=build /out/homemail /homemail
 # /data holds the secret key the server makes for the passwords of mail

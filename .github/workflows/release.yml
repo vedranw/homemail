@@ -5,7 +5,8 @@
 # It checks the code as CI does, builds the program for Linux, macOS and
 # Windows with the version written in, and publishes a release named after
 # the tag, with the list of commits since the tag before and the programs
-# to download. The number itself is chosen by whoever tags (see
+# to download. Then it publishes the Docker image for amd64 and arm64 as
+# ghcr.io/vedranw/homemail. The number itself is chosen by whoever tags (see
 # docs/development.md#releases).
 name: Release
 
@@ -13,7 +14,8 @@ on:
   push:
     tags: ["v*"]
 
-# Writing is needed to create the release; nothing else is allowed.
+# Writing is needed to create the release; nothing else is allowed. The
+# image job asks for its own.
 permissions:
   contents: write
 
@@ -82,3 +84,37 @@ jobs:
           prerelease=
           case "$TAG" in *-*) prerelease=--prerelease ;; esac
           gh release create "$TAG" dist/* --title "$TAG" --notes-file notes.md $prerelease
+
+  # The Docker image, once the release exists: v0.4.1 becomes the tags
+  # 0.4.1, 0.4 and latest, so a server can follow every release (latest),
+  # only the fixes of one version (0.4) or stay on one (0.4.1). A
+  # pre-release gets only its own tag, so latest never points at one.
+  image:
+    needs: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # to push to ghcr.io
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build and push
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/${{ github.repository }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          version=${TAG#v}
+          tags="-t $IMAGE:$version"
+          case "$version" in
+            *-*) ;;
+            *) tags="$tags -t $IMAGE:${version%.*} -t $IMAGE:latest" ;;
+          esac
+          # A builder that can make an image for several platforms at once.
+          docker buildx create --use
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --build-arg VERSION="$TAG" $tags --push .

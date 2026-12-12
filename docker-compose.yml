@@ -4,7 +4,8 @@
 #                                         (run the program with go run or bin/)
 #   docker compose --profile app up -d    Postgres and HomeMail itself
 #
-# Both read their settings from .env in this folder (see .env.example).
+# Both read their settings from .env in this folder (see .env.example). On a
+# server, COMPOSE_PROFILES=app in .env saves typing --profile app.
 
 services:
   postgres:
@@ -29,13 +30,17 @@ services:
   homemail:
     # Only with --profile app, so that development keeps using just Postgres.
     profiles: ["app"]
+    # The image of a release, from GitHub. HOMEMAIL_VERSION picks one, such
+    # as 0.4 (its fixes only) or 0.4.1; the default follows every release.
+    # "docker compose pull" gets the newest.
+    image: ghcr.io/vedranw/homemail:${HOMEMAIL_VERSION:-latest}
+    # Or built here from the source, with --build: then the version the
+    # program reports is set like this, or it says "dev":
+    #   VERSION=$(git describe --tags) docker compose --profile app up -d --build
     build:
       context: .
       args:
-        # The version the program reports. Set it when building, or it
-        # says "dev": VERSION=$(git describe --tags) docker compose --profile app build
         VERSION: ${VERSION:-}
-    image: homemail
     restart: unless-stopped
     depends_on:
       postgres:
@@ -48,11 +53,13 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-homemail}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-homemail}?sslmode=disable
       HTTP_ADDR: 0.0.0.0:8080
     ports:
-      # Published on this machine's localhost only. Other devices reach it
-      # through HTTPS in front of it, such as Tailscale or a reverse proxy
-      # (docs/setup.md, "Reaching it from your phone").
-      # HOMEMAIL_PORT picks the port on this machine (default 8080).
-      - "127.0.0.1:${HOMEMAIL_PORT:-8080}:8080"
+      # Published on this machine's localhost only, unless HOMEMAIL_BIND
+      # names one of its addresses on the home network, such as
+      # 192.168.1.50: then devices there reach it too (docs/setup.md, "On a
+      # home server"). From farther away, put HTTPS in front of it, such as
+      # Tailscale ("Reaching it from your phone"). HOMEMAIL_PORT picks the
+      # port (default 8080).
+      - "${HOMEMAIL_BIND:-127.0.0.1}:${HOMEMAIL_PORT:-8080}:8080"
     # The secret key the server makes for the passwords of mail accounts,
     # kept apart from the database: back up both together.
     volumes:

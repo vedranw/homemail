@@ -96,8 +96,10 @@ Open `http://localhost:8080` and enter the setup code with the username and
 password you want: that makes your login for the web interface. The wizard
 then asks for your first mail account; more are added under Accounts.
 
-To use it from your phone, see
-[Reaching it from your phone](docs/setup.md#reaching-it-from-your-phone).
+It runs the image of the newest release, for amd64 and arm64. To run it on
+a machine at home for every device there, see
+[On a home server](docs/setup.md#on-a-home-server); to use it from your
+phone anywhere, [Reaching it from your phone](docs/setup.md#reaching-it-from-your-phone).
 
 ## Without Docker
 
@@ -136,8 +138,8 @@ Every command and option is in [Commands](docs/commands.md).
 
 ## Documentation
 
-- [Setting it up](docs/setup.md): Docker, development, reaching it from your
-  phone, every setting
+- [Setting it up](docs/setup.md): Docker, a home server, development,
+  reaching it from your phone, every setting
 - [The web interface](docs/web-interface.md): how to use it
 - [Commands](docs/commands.md): the command line
 - [HTTP API](docs/api.md): every route, with curl examples

@@ -198,8 +198,11 @@ git push origin v0.2.0
 `.github/workflows/release.yml` then checks the code, builds the program
 for Linux and macOS (amd64 and arm64) and Windows (amd64) with the version written in,
 and publishes a release named after the tag, with every commit since the
-tag before as its notes, the archives and their `SHA256SUMS`. A tag with a
-dash, such as `v0.3.0-rc1`, becomes a pre-release.
+tag before as its notes, the archives and their `SHA256SUMS`. Then it
+publishes the Docker image for amd64 and arm64 on GitHub's registry:
+`v0.4.1` becomes `ghcr.io/vedranw/homemail:0.4.1`, `:0.4` and `:latest`. A
+tag with a dash, such as `v0.3.0-rc1`, becomes a pre-release, and its image
+gets only its own tag.
 
 The version is written into `internal/version` at build time
 (`-ldflags "-X .../internal/version.Version=v0.2.0"`). Without it, as with
@@ -210,5 +213,5 @@ later, with `modified` added for changes not committed. For a binary from
 checked out. Without git it says what Go recorded, or `dev`.
 `homemail version` prints it, the server logs it when it
 starts, and the interface shows it at the bottom of the user menu. Docker
-cannot see `.git`, so the image is built with the version passed in:
+cannot see `.git`, so an image built here gets the version passed in:
 `VERSION=$(git describe --tags) docker compose --profile app build`.
