@@ -1,0 +1,26 @@
+{
+  "MessageID": "",
+  "Date": "0001-01-01T00:00:00Z",
+  "From": [
+    {
+      "Name": "",
+      "Email": "test@example.com"
+    }
+  ],
+  "ReplyTo": [],
+  "To": [
+    {
+      "Name": "",
+      "Email": "recipient@example.com"
+    }
+  ],
+  "Cc": [],
+  "Subject": "No date, no id",
+  "InReplyTo": "",
+  "References": null,
+  "TextBody": "A message without a Date or Message-ID header.\r\n",
+  "HTMLBody": "",
+  "Attachments": null,
+  "ReceiptTo": "",
+  "Receipt": null
+}

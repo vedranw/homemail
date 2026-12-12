@@ -1,0 +1,26 @@
+{
+  "MessageID": "b64-1@example.com",
+  "Date": "2026-10-23T12:30:00Z",
+  "From": [
+    {
+      "Name": "",
+      "Email": "test@example.com"
+    }
+  ],
+  "ReplyTo": [],
+  "To": [
+    {
+      "Name": "",
+      "Email": "recipient@example.com"
+    }
+  ],
+  "Cc": [],
+  "Subject": "Base64 body",
+  "InReplyTo": "",
+  "References": null,
+  "TextBody": "Good day, Zoë! Crème brûlée at the café.\n",
+  "HTMLBody": "",
+  "Attachments": null,
+  "ReceiptTo": "",
+  "Receipt": null
+}

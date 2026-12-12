@@ -1,0 +1,9 @@
+# gitleaks (https://github.com/gitleaks/gitleaks) looks for secrets before
+# they reach the repository. Its own rules, plus the exceptions below: values
+# in the documentation that only look like secrets.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up examples in the documentation"
+regexes = ['''k7qm-x2rf-9tpw-h4nd''']

@@ -1,0 +1,289 @@
+// Package actions changes messages: first on the IMAP server, then in the
+// local database.
+//
+// The order matters. The server is the source of truth, so the local copy is
+// updated only after the server accepted the change, and with what the server
+// reports back. A failure in between leaves the local copy stale, never wrong:
+// the next sync repairs it.
+package actions
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+
+	"github.com/vedranw/homemail/internal/imap"
+	"github.com/vedranw/homemail/internal/store"
+)
+
+// Standard IMAP flags the commands use.
+const (
+	FlagSeen    = `\Seen`    // the message has been read
+	FlagStarred = `\Flagged` // the message is starred
+)
+
+// Errors a caller may want to tell apart, for example to answer with the
+// right HTTP status. They are wrapped, so compare with errors.Is.
+var (
+	// ErrNoSuchMailbox means the destination of a move does not exist on the
+	// server, or cannot hold messages (a \Noselect parent such as [Gmail]).
+	ErrNoSuchMailbox = errors.New("no such mailbox on the server")
+	// ErrAlreadyThere means the message is already in the destination.
+	ErrAlreadyThere = errors.New("the message is already in that mailbox")
+	// ErrNoTrash means the server marks no mailbox as \Trash.
+	ErrNoTrash = errors.New("the server has no mailbox marked \\Trash; move the message to another mailbox instead")
+	// ErrNotTrash means deleting for good was asked for outside Trash and
+	// Spam, where Delete moves to Trash instead.
+	ErrNotTrash = errors.New("only Trash and Spam can be deleted from for good; Delete moves to Trash first")
+)
+
+// Remote is the part of an IMAP connection the actions need.
+type Remote interface {
+	UpdateFlags(ctx context.Context, mailbox string, uidValidity, uid uint32, op imap.FlagOp, flags ...string) ([]string, error)
+	Move(ctx context.Context, mailbox string, uidValidity, uid uint32, dest string) error
+	ListMailboxes(ctx context.Context) ([]imap.MailboxInfo, error)
+	ReadPart(ctx context.Context, mailbox string, uidValidity, uid uint32, part string, read func(io.Reader) error) error
+	DeleteForever(ctx context.Context, mailbox string, uidValidity, uid uint32) error
+	Empty(ctx context.Context, mailbox string) (int, error)
+}
+
+// Local is the part of the database the actions need.
+type Local interface {
+	GetMessageRef(ctx context.Context, id int64) (store.MessageRef, error)
+	SetFlags(ctx context.Context, mailboxID int64, uid uint32, flags []string) error
+	DeleteMessages(ctx context.Context, mailboxID int64, uids []uint32) (int, error)
+	MailboxByID(ctx context.Context, id int64) (store.Mailbox, error)
+	ClearMailbox(ctx context.Context, mailboxID int64) (int, error)
+}
+
+// The real types must satisfy the interfaces; this fails to compile if not.
+var (
+	_ Remote = (*imap.Client)(nil)
+	_ Local  = (*store.Store)(nil)
+)
+
+// Actions performs changes on messages.
+type Actions struct {
+	remote    Remote
+	local     Local
+	accountID int64
+}
+
+// New creates Actions working on the given server connection and database.
+// remote must be connected to the mail account with the given id: the
+// actions refuse messages of other accounts, which live on other servers.
+func New(remote Remote, local Local, accountID int64) *Actions {
+	return &Actions{remote: remote, local: local, accountID: accountID}
+}
+
+// messageRef returns where the message with the local id is on the server.
+// A message of another account is not found: acting on it over this
+// connection would act on whatever message has its UID here.
+func (a *Actions) messageRef(ctx context.Context, id int64) (store.MessageRef, error) {
+	ref, err := a.local.GetMessageRef(ctx, id)
+	if err != nil {
+		return store.MessageRef{}, err
+	}
+	if ref.AccountID != a.accountID {
+		return store.MessageRef{}, fmt.Errorf("message %d belongs to another account: %w", id, store.ErrNotFound)
+	}
+	return ref, nil
+}
+
+// SetFlag turns a flag on or off for the message with the given local id.
+func (a *Actions) SetFlag(ctx context.Context, id int64, flag string, on bool) error {
+	ref, err := a.messageRef(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	op := imap.AddFlags
+	if !on {
+		op = imap.RemoveFlags
+	}
+	flags, err := a.remote.UpdateFlags(ctx, ref.Mailbox, ref.UIDValidity, ref.UID, op, flag)
+	if err != nil {
+		return fmt.Errorf("message %d: %w", id, err)
+	}
+
+	// Store what the server says the flags are now, not what we assume.
+	if err := a.local.SetFlags(ctx, ref.MailboxID, ref.UID, imap.NormalizeFlags(flags)); err != nil {
+		return fmt.Errorf("message %d changed on the server but not locally (run sync): %w", id, err)
+	}
+	return nil
+}
+
+// ReadPart reads one part of the message with the given local id from the
+// server, an attachment the sync left there; see imap.Client.ReadPart.
+func (a *Actions) ReadPart(ctx context.Context, id int64, part string, read func(io.Reader) error) error {
+	ref, err := a.messageRef(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := a.remote.ReadPart(ctx, ref.Mailbox, ref.UIDValidity, ref.UID, part, read); err != nil {
+		return fmt.Errorf("message %d: %w", id, err)
+	}
+	return nil
+}
+
+// Move moves the message with the given local id to another mailbox, which
+// must exist on the server.
+//
+// Afterwards it is removed from the old mailbox in the database. The server
+// gives it a new UID in the new mailbox, where the next sync of that mailbox
+// stores it.
+func (a *Actions) Move(ctx context.Context, id int64, dest string) error {
+	ref, err := a.messageRef(ctx, id)
+	if err != nil {
+		return err
+	}
+	if sameMailbox(ref.Mailbox, dest) {
+		return fmt.Errorf("message %d, %s: %w", id, dest, ErrAlreadyThere)
+	}
+	// Check the name first: the server's own error for an unknown mailbox
+	// is cryptic ("[TRYCREATE]"), and a typo should not look like a failure.
+	boxes, err := a.remote.ListMailboxes(ctx)
+	if err != nil {
+		return err
+	}
+	if !canHoldMessages(boxes, dest) {
+		return fmt.Errorf("%q: %w", dest, ErrNoSuchMailbox)
+	}
+	return a.move(ctx, ref, dest)
+}
+
+// Delete moves the message to the Trash mailbox and returns its name.
+//
+// It does not erase anything: the message stays recoverable in Trash, which
+// the server empties on its own schedule. With Gmail, IMAP's usual "mark
+// \Deleted and expunge" would only remove the INBOX label and keep the message
+// in All Mail, so moving to Trash is also the only way to really delete.
+func (a *Actions) Delete(ctx context.Context, id int64) (string, error) {
+	ref, err := a.messageRef(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	boxes, err := a.remote.ListMailboxes(ctx)
+	if err != nil {
+		return "", err
+	}
+	trash := trashMailbox(boxes)
+	if trash == "" {
+		return "", ErrNoTrash
+	}
+	if sameMailbox(ref.Mailbox, trash) {
+		return "", fmt.Errorf("message %d, %s: %w", id, trash, ErrAlreadyThere)
+	}
+	if err := a.move(ctx, ref, trash); err != nil {
+		return "", err
+	}
+	return trash, nil
+}
+
+// forGood reports whether a mailbox is one whose messages may be deleted for
+// good: Trash and Spam. Anywhere else a mistake should still be undoable,
+// and with Gmail expunging from another mailbox only takes a label away.
+func forGood(role string) bool {
+	return role == "trash" || role == "junk"
+}
+
+// DeleteForever deletes the message with the given local id for good, on the
+// server and here. Only a message in Trash or Spam; elsewhere Delete moves to
+// Trash first.
+func (a *Actions) DeleteForever(ctx context.Context, id int64) error {
+	ref, err := a.messageRef(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !forGood(ref.Role) {
+		return fmt.Errorf("message %d: %w", id, ErrNotTrash)
+	}
+	if err := a.remote.DeleteForever(ctx, ref.Mailbox, ref.UIDValidity, ref.UID); err != nil {
+		return fmt.Errorf("message %d: %w", id, err)
+	}
+	if _, err := a.local.DeleteMessages(ctx, ref.MailboxID, []uint32{ref.UID}); err != nil {
+		return fmt.Errorf("message %d deleted on the server but not locally (run sync): %w", id, err)
+	}
+	return nil
+}
+
+// Empty deletes every message of the mailbox with the given local id for
+// good, on the server (also those not stored here) and here, and returns how
+// many the server deleted. Only Trash and Spam.
+func (a *Actions) Empty(ctx context.Context, mailboxID int64) (int, error) {
+	mb, err := a.local.MailboxByID(ctx, mailboxID)
+	if err != nil {
+		return 0, err
+	}
+	if mb.AccountID != a.accountID {
+		return 0, fmt.Errorf("mailbox %d belongs to another account: %w", mailboxID, store.ErrNotFound)
+	}
+	if !forGood(mb.Role) {
+		return 0, fmt.Errorf("%s: %w", mb.Name, ErrNotTrash)
+	}
+	n, err := a.remote.Empty(ctx, mb.Name)
+	if err != nil {
+		return 0, fmt.Errorf("empty %s: %w", mb.Name, err)
+	}
+	if _, err := a.local.ClearMailbox(ctx, mailboxID); err != nil {
+		return n, fmt.Errorf("%s emptied on the server but not locally (run sync): %w", mb.Name, err)
+	}
+	return n, nil
+}
+
+// Mailboxes lists the mailboxes on the server, for example to offer them as
+// destinations of a move.
+func (a *Actions) Mailboxes(ctx context.Context) ([]imap.MailboxInfo, error) {
+	return a.remote.ListMailboxes(ctx)
+}
+
+// move moves the message on the server, then forgets it locally.
+func (a *Actions) move(ctx context.Context, ref store.MessageRef, dest string) error {
+	if err := a.remote.Move(ctx, ref.Mailbox, ref.UIDValidity, ref.UID, dest); err != nil {
+		return fmt.Errorf("message %d: %w", ref.ID, err)
+	}
+	if _, err := a.local.DeleteMessages(ctx, ref.MailboxID, []uint32{ref.UID}); err != nil {
+		return fmt.Errorf("message %d moved on the server but not locally (run sync): %w", ref.ID, err)
+	}
+	return nil
+}
+
+// trashMailbox returns the mailbox the server marks with the \Trash
+// attribute, or "" if there is none.
+func trashMailbox(boxes []imap.MailboxInfo) string {
+	for _, b := range boxes {
+		if hasAttr(b, `\Trash`) {
+			return b.Name
+		}
+	}
+	return ""
+}
+
+// canHoldMessages reports whether name is a mailbox in boxes that messages
+// can be moved into.
+func canHoldMessages(boxes []imap.MailboxInfo, name string) bool {
+	for _, b := range boxes {
+		if sameMailbox(b.Name, name) {
+			return !hasAttr(b, `\Noselect`) && !hasAttr(b, `\NonExistent`)
+		}
+	}
+	return false
+}
+
+// sameMailbox compares mailbox names. They are case-sensitive, except INBOX,
+// which IMAP defines to be case-insensitive.
+func sameMailbox(a, b string) bool {
+	if strings.EqualFold(a, "INBOX") {
+		return strings.EqualFold(b, "INBOX")
+	}
+	return a == b
+}
+
+// hasAttr reports whether the mailbox has an attribute such as \Trash.
+// Attributes are case-insensitive.
+func hasAttr(b imap.MailboxInfo, attr string) bool {
+	return slices.ContainsFunc(b.Attrs, func(a string) bool { return strings.EqualFold(a, attr) })
+}

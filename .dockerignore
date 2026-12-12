@@ -1,0 +1,13 @@
+# What "docker build" does not send to the builder. Everything else in the
+# project folder would be copied into the build stage.
+
+# Secrets: must never end up in an image layer.
+.env
+
+# Not needed to build, and only slows the build down.
+.git
+bin/
+/homemail
+tmp/
+docs-faze/
+*:Zone.Identifier

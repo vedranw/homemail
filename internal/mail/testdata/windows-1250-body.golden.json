@@ -1,0 +1,26 @@
+{
+  "MessageID": "w1250-1@example.com",
+  "Date": "2026-10-23T13:30:00Z",
+  "From": [
+    {
+      "Name": "",
+      "Email": "test@example.com"
+    }
+  ],
+  "ReplyTo": [],
+  "To": [
+    {
+      "Name": "",
+      "Email": "recipient@example.com"
+    }
+  ],
+  "Cc": [],
+  "Subject": "Win1250 body",
+  "InReplyTo": "",
+  "References": null,
+  "TextBody": "Šalje žeć čak đurđevak\r\n",
+  "HTMLBody": "",
+  "Attachments": null,
+  "ReceiptTo": "",
+  "Receipt": null
+}

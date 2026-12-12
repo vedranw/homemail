@@ -1,0 +1,30 @@
+{
+  "MessageID": "enc-1@example.com",
+  "Date": "2026-10-23T08:15:00+02:00",
+  "From": [
+    {
+      "Name": "Žarko Ćosić",
+      "Email": "zarko@example.com"
+    }
+  ],
+  "ReplyTo": [],
+  "To": [
+    {
+      "Name": "Šime Čović",
+      "Email": "sime@example.com"
+    },
+    {
+      "Name": "Last, First",
+      "Email": "lf@example.com"
+    }
+  ],
+  "Cc": [],
+  "Subject": "Čak u šumi",
+  "InReplyTo": "",
+  "References": null,
+  "TextBody": "Body.\r\n",
+  "HTMLBody": "",
+  "Attachments": null,
+  "ReceiptTo": "",
+  "Receipt": null
+}

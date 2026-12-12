@@ -1,0 +1,66 @@
+# Two ways to use this file:
+#
+#   docker compose up -d                  only Postgres, for development
+#                                         (run the program with go run or bin/)
+#   docker compose --profile app up -d    Postgres and HomeMail itself
+#
+# Both read their settings from .env in this folder (see .env.example).
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-homemail}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-homemail}
+    ports:
+      # Bound to localhost only: the database must not be reachable from the network.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # $$ stops Compose from substituting; the variables are read inside the container.
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  homemail:
+    # Only with --profile app, so that development keeps using just Postgres.
+    profiles: ["app"]
+    build:
+      context: .
+      args:
+        # The version the program reports. Set it when building, or it
+        # says "dev": VERSION=$(git describe --tags) docker compose --profile app build
+        VERSION: ${VERSION:-}
+    image: homemail
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy # wait until the database answers
+    # The mail account and every other setting, as for the program on its own.
+    env_file: .env
+    environment:
+      # Inside Compose the database is the service "postgres", not 127.0.0.1.
+      # (A password with characters such as @ : / must be URL-encoded here.)
+      DATABASE_URL: postgres://${POSTGRES_USER:-homemail}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-homemail}?sslmode=disable
+      HTTP_ADDR: 0.0.0.0:8080
+    ports:
+      # Published on this machine's localhost only. Other devices reach it
+      # through HTTPS in front of it, such as Tailscale or a reverse proxy
+      # (docs/setup.md, "Reaching it from your phone").
+      # HOMEMAIL_PORT picks the port on this machine (default 8080).
+      - "127.0.0.1:${HOMEMAIL_PORT:-8080}:8080"
+    # The secret key the server makes for the passwords of mail accounts,
+    # kept apart from the database: back up both together.
+    volumes:
+      - keys:/data
+    # docker stop sends SIGTERM; the server then finishes requests and stops a
+    # running sync. Give it time before Docker kills it.
+    stop_grace_period: 20s
+
+volumes:
+  pgdata:
+  keys:

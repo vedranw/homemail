@@ -1,0 +1,26 @@
+# Dependabot opens pull requests when a dependency has a new version: the Go
+# modules, the actions the workflows use (pinned to a commit, so it updates
+# the commit and its version comment) and the base images of the Dockerfile.
+# Once a week, grouped, so that it is a few pull requests rather than many.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

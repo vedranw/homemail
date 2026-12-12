@@ -1,0 +1,43 @@
+{
+  "MessageID": "att-1@example.com",
+  "Date": "2026-10-22T10:30:00+02:00",
+  "From": [
+    {
+      "Name": "Test User",
+      "Email": "test@example.com"
+    }
+  ],
+  "ReplyTo": [],
+  "To": [
+    {
+      "Name": "",
+      "Email": "recipient@example.com"
+    }
+  ],
+  "Cc": [],
+  "Subject": "Report attached",
+  "InReplyTo": "",
+  "References": null,
+  "TextBody": "Please see the attached files.",
+  "HTMLBody": "",
+  "Attachments": [
+    {
+      "Filename": "résumé.pdf",
+      "ContentType": "application/pdf",
+      "Size": 18,
+      "Inline": false,
+      "ContentID": "",
+      "OnServer": null
+    },
+    {
+      "Filename": "café-invoice.txt",
+      "ContentType": "text/plain",
+      "Size": 12,
+      "Inline": false,
+      "ContentID": "",
+      "OnServer": null
+    }
+  ],
+  "ReceiptTo": "",
+  "Receipt": null
+}

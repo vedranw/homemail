@@ -1,0 +1,7 @@
+# Text files are kept with LF line endings, also when checked out on Windows,
+# so gofmt and the tests see the same bytes everywhere.
+* text=auto eol=lf
+
+*.png binary
+# Raw messages the parser tests read: kept exactly as they are.
+*.eml -text

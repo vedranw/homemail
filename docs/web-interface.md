@@ -1,0 +1,219 @@
+# The web interface
+
+Start the server with `homemail serve` (or Docker), open
+`http://localhost:8080` and log in. On the first start there is no user yet:
+the page asks for the setup code from the server's log and makes your login
+with it (see [The first user](setup.md#the-first-user)). That first user is
+the admin. The browser's password manager can fill the form in. Each user
+sees only their own mail. To use it from a phone,
+see [Reaching it from your phone](setup.md#reaching-it-from-your-phone).
+
+## Reading mail
+
+- **Mailboxes** are on the left, named and ordered by their role as in Gmail
+  (Inbox, Starred, Important, Sent, Drafts, All Mail, Spam, Trash, then your
+  labels), with unread counts. With more than one account, each account's
+  mailboxes come under its name; a click on the name folds them away, and
+  then the name shows the new mail in its inbox. This browser remembers
+  which accounts are folded.
+- **The list** is in the middle. An arrow tells mail received (↙) from mail
+  you sent (↗), which shows whom it went to; All Mail holds both. It loads
+  the next 50 messages by itself as you scroll near its end, and at the end
+  of what is stored it fetches older mail from the mail server.
+- **The open message** is on the right. A mail's HTML is shown in a
+  sandboxed frame with external images blocked, so the sender cannot see
+  that you read it; Show images loads them. Tracking pixels, the invisible
+  images that tell a sender when a mail was opened, stay out even then, and
+  the bar says how many were blocked. Attachments open or download from the
+  list under the headers.
+- **Replies and forwards**: the older conversation quoted under a reply
+  folds away behind •••, which shows it again. A forward, or a reply with
+  nothing above the quote, shows it open.
+- **Read receipts**: when a sender asks to be told that you opened their
+  mail, a bar above it asks you: Send read receipt, or Don't send. Nothing
+  goes out without your click, and you are asked once per message; never in
+  Spam, Trash, Sent or Drafts.
+- **On a phone** the mailboxes are a row to swipe, and the list and the
+  message take turns.
+- **The address** says what is shown (`#/mailbox/3/message/42`), so the back
+  button works.
+- **New mail** shows up by itself, without a click; the header says how much
+  new mail the inboxes hold, and the tab title shows the unread count.
+- **Short messages**, such as "Moved to Trash." or what went wrong, come at
+  the bottom right and close by themselves, after 5 seconds or 10 for an
+  error (the bar under one counts down, and waits while the pointer is on
+  it); × closes one at once.
+
+## Searching
+
+The search box in the header (or `/` anywhere) searches the mail of all your
+accounts as you type, with the operators of the
+[`search` command](commands.md#search). The results come in the list, each
+with its mailbox and a piece of its text, the words found marked; Escape goes
+back. A button under the results also searches the mail servers, for older
+mail that was never downloaded.
+
+Above the results, **Everywhere** looks for the words in the whole message
+(subject, sender, recipients and text), and **Sender** only in who sent it,
+its name and address, for when you know who wrote but not what about: each
+word becomes `from:word`, without typing the operator. The address shows
+which: `#/search/<words>` or `#/from/<words>`. In an open message, **All
+mail from this sender** next to the sender lists everything from that
+address.
+
+## Changing mail
+
+Opening a message marks it as read. Its toolbar marks it unread again, stars
+it, moves it to another mailbox or deletes it (to Trash), and Spam moves it
+to the spam mailbox.
+
+- In **Trash and Spam**, Delete forever deletes it on the mail server for
+  good, after asking. The list's head there has Empty Trash or Empty Spam,
+  which deletes every message there for good, also older ones not stored here.
+- In **Spam**, Not spam moves it back to the inbox, which also teaches the
+  server's spam filter.
+
+Read and starred show at once and are undone if the mail server refuses.
+
+## Writing
+
+New message writes a mail, and Reply or Reply all answers the open one.
+Ctrl+Enter sends, and a message at the bottom right says whom it went to.
+
+- **Files:** Attach files adds files to either, as does dropping them on the
+  form, up to 25 MB together; × takes one away again. An answer can be a
+  file alone.
+- **Bcc** recipients of a new message get it without anyone else seeing
+  that they did.
+- **From:** a new message goes out from the account whose mail is shown, or
+  the one picked under From; a reply from the account the message came to.
+- **Ask for a read receipt** asks the recipient's mail program to say when
+  it is opened. Many never do (Gmail, Apple Mail), and others ask their user
+  first. When one comes back, the message shows ✓✓ in the list and who read
+  it when under Read in its headers.
+
+## The start page
+
+Mail, top left, leads to a start page (`#/home`). At its top, Open inbox
+opens the first account's inbox, and Sync mail syncs all your accounts now,
+without waiting for the next round, and says what it brought ("3 new").
+The round button with the same arrows beside the search box does the
+same from every page.
+Below come a card for each mailbox and a dashboard of the last 7 days, or
+30 when you pick that, for the account picked there:
+
+- how many messages came from people, from newsletters, from machines
+  (notifications such as no-reply addresses) and as spam, plus what you sent;
+- a column per day;
+- the domains that sent the most and those that sent spam;
+- the newsletters, with how many issues you read and their unsubscribe link.
+
+It covers every message of the period, also those the sync has not
+downloaded; how it is counted is in
+[How it works](how-it-works.md#the-dashboard).
+
+## Accounts
+
+The menu under your name picks light or dark colours, or follows the system
+setting (the choice is remembered in the browser), and the language:
+English, German, French, Spanish or Croatian, each with its flag. Until one
+is chosen the interface speaks the browser's language, if it is one of those,
+and English otherwise; dates, messages from the server and the notifications of
+new mail follow the language too. The menu also leads to Accounts
+(`#/accounts`), to Users (`#/users`) for the admin, and to Change password,
+which asks for the current one and logs you out on your other devices. It
+logs out, here or on every device (for a lost phone), and at its bottom
+says which version of the program runs.
+
+A thin line at the bottom says when the mail was last synced ("Synced 3 min
+ago", the exact time on hover), with a tick; a spinning arrow while a sync
+runs, and a warning when the last one failed. With several accounts it shows
+the oldest of their last syncs.
+
+Accounts lists the accounts; Remove deletes an added account's mail stored
+here, never anything on the mail server. With more than one account, the
+arrows beside each move it up or down; on a computer an account's name in
+the list of mailboxes can also be dragged onto another's, and takes its
+place. The order is kept on the server, so every device shows the same:
+in the list of mailboxes, in the choices of an account, and the first
+account's inbox is the one that opens first. Add an account, there or on the
+start page, opens a wizard. On a fresh install with no account yet, it opens
+by itself after the first login.
+
+1. **Address.** It finds out who runs the mail: a known provider, Google
+   Workspace or Microsoft 365 by the domain's MX records, or else guesses
+   `imap.<domain>` and `smtp.<domain>`.
+2. **Password.** It says what this provider needs: for Gmail, iCloud, Yahoo,
+   AOL and Fastmail the steps to an app password, with a link to the page
+   where it is made; for GMX that IMAP must be turned on; for Outlook and
+   Hotmail that they do not take passwords any more. Advanced shows the
+   guessed servers and lets them be changed.
+3. **Check.** It logs in to both servers at once and marks each with ✓ or
+   ✗; for a ✗ it says what to do: an app password, another server or port,
+   or STARTTLS on port 587. Nothing is stored until both work.
+4. **Done.** The new account syncs at once, and the wizard shows its
+   mailboxes as they arrive, then opens its inbox.
+
+## Users
+
+Each user has mail of their own: the accounts they add, which nobody else
+sees. The admin, the first user, adds the others under Users in the menu:
+
+- **Add user** takes a username and shows a temporary password, once, with
+  Copy. Pass it on; at the first login with it, the new user chooses a
+  password of their own before anything else, and then the wizard asks for
+  their first mail account. Until then the list says "Password not chosen
+  yet".
+- **New password** makes another temporary password, for someone who forgot
+  theirs, and logs them out everywhere.
+- **Remove** deletes a user with their accounts and the mail stored of them
+  here; nothing changes on the mail servers.
+
+Someone who uses it alone never needs this page. More is in
+[More users](setup.md#more-users).
+
+## Installing it as an app
+
+Over HTTPS (or on `localhost`) the interface can be installed as an app, with
+its own icon on the home screen and without the browser's bars:
+
+- **Android, Chrome, Edge:** Install as an app in the menu under your name,
+  or Install app in the browser's menu.
+- **iPhone, iPad:** in Safari, Share, then Add to Home Screen.
+
+The app opens at once and also without a connection: a service worker
+(`web/sw.js`) keeps a copy of the interface, asks the server first so a new
+version shows straight away, and falls back to the copy when there is no
+answer within three seconds. The mail itself is never kept in the browser:
+requests to `/api/` always go to the server, and without a connection the
+app says so. The icons are drawn by `go run ./tools/icons`.
+
+## Notifications of new mail
+
+Notifications in the menu under your name turns them on for this browser:
+it asks for the browser's permission and sends a test notification at once.
+After that, mail that arrives in INBOX shows as a notification, also when
+the app is closed: the sender and the subject, or "3 new messages" with the
+newest few. A click opens the message. Each account has one notification,
+and mail that comes while it is still there joins it; opening the app
+clears them. Mail that was read on another device before the sync found it
+is not announced.
+
+They work over HTTPS or on `localhost` (see
+[Reaching it from your phone](setup.md#reaching-it-from-your-phone)):
+
+- **Android, Chrome, Edge, Firefox:** in the browser or the installed app.
+- **iPhone, iPad** (iOS 16.4 or newer): only in the app added to the Home
+  Screen; Safari's tabs do not offer them.
+
+Each browser decides on its own, so turn them on on every device that
+should have them. Logging out turns them off for that browser, and Log out
+on every device for all of them. If the browser was told to block them,
+the menu says "blocked": allow notifications in the site settings of the
+browser, then try again.
+
+## Changing it
+
+It is plain HTML, CSS and JavaScript in `web/`, without a build step, built
+into the binary. Start the server with `WEB_DIR=web` to read the files from
+disk: a change then shows on the next reload.

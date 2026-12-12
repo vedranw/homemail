@@ -1,0 +1,50 @@
+name: Something does not work
+description: A bug, a crash, or mail that shows wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting it. Please leave out passwords, the secret key and anything from your mail you would not want public: addresses and subjects can be replaced with made-up ones.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: "`homemail version`, or the bottom of the menu under your name."
+      placeholder: v0.2.1
+    validations:
+      required: true
+  - type: dropdown
+    id: runs
+    attributes:
+      label: How it runs
+      options:
+        - Docker Compose
+        - A release binary
+        - Built from source (go build, go run)
+    validations:
+      required: true
+  - type: input
+    id: provider
+    attributes:
+      label: Mail provider
+      description: Gmail, iCloud, Fastmail, your company's server, ...
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      description: For a problem in the web interface.
+      placeholder: Firefox on Windows, Safari on iPhone (installed as an app), ...
+  - type: textarea
+    id: log
+    attributes:
+      label: The server's log
+      description: The lines around the problem. Check them for addresses and subjects first.
+      render: text

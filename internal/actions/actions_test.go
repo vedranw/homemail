@@ -1,0 +1,499 @@
+package actions
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/vedranw/homemail/internal/imap"
+	"github.com/vedranw/homemail/internal/store"
+)
+
+var errBoom = errors.New("boom")
+
+// testAccount is the account the actions in the tests work for.
+const testAccount = 4
+
+type updateCall struct {
+	mailbox     string
+	uidValidity uint32
+	uid         uint32
+	op          imap.FlagOp
+	flags       []string
+}
+
+type moveCall struct {
+	mailbox     string
+	uidValidity uint32
+	uid         uint32
+	dest        string
+}
+
+// fakeRemote records calls and answers with the flags it was told to return.
+type fakeRemote struct {
+	calls  []updateCall
+	result []string
+	err    error
+
+	moves     []moveCall
+	moveErr   error
+	mailboxes []imap.MailboxInfo
+	listErr   error
+
+	reads   []string // ReadPart calls: mailbox, uidvalidity, uid, part
+	readErr error
+
+	forever  []string // DeleteForever calls: mailbox, uidvalidity, uid
+	emptied  []string // Empty calls: mailbox
+	emptyN   int      // what Empty answers
+	purgeErr error    // for DeleteForever and Empty
+}
+
+func (f *fakeRemote) DeleteForever(_ context.Context, mailbox string, uidValidity, uid uint32) error {
+	f.forever = append(f.forever, fmt.Sprintf("%s %d %d", mailbox, uidValidity, uid))
+	return f.purgeErr
+}
+
+func (f *fakeRemote) Empty(_ context.Context, mailbox string) (int, error) {
+	f.emptied = append(f.emptied, mailbox)
+	return f.emptyN, f.purgeErr
+}
+
+func (f *fakeRemote) Move(_ context.Context, mailbox string, uidValidity, uid uint32, dest string) error {
+	f.moves = append(f.moves, moveCall{mailbox, uidValidity, uid, dest})
+	return f.moveErr
+}
+
+func (f *fakeRemote) ListMailboxes(context.Context) ([]imap.MailboxInfo, error) {
+	return f.mailboxes, f.listErr
+}
+
+func (f *fakeRemote) ReadPart(_ context.Context, mailbox string, uidValidity, uid uint32, part string, read func(io.Reader) error) error {
+	f.reads = append(f.reads, fmt.Sprintf("%s %d %d %s", mailbox, uidValidity, uid, part))
+	if f.readErr != nil {
+		return f.readErr
+	}
+	return read(strings.NewReader("content of " + part))
+}
+
+func (f *fakeRemote) UpdateFlags(_ context.Context, mailbox string, uidValidity, uid uint32, op imap.FlagOp, flags ...string) ([]string, error) {
+	f.calls = append(f.calls, updateCall{mailbox, uidValidity, uid, op, flags})
+	return f.result, f.err
+}
+
+// fakeLocal holds one message and records what was written back.
+type fakeLocal struct {
+	ref        store.MessageRef
+	getErr     error
+	setErr     error
+	savedFlags []string
+	saved      bool
+
+	deleted   []uint32
+	deleteErr error
+
+	mailbox store.Mailbox // MailboxByID
+	cleared []int64       // ClearMailbox calls
+}
+
+func (f *fakeLocal) MailboxByID(_ context.Context, id int64) (store.Mailbox, error) {
+	if f.mailbox.ID != id {
+		return store.Mailbox{}, store.ErrNotFound
+	}
+	return f.mailbox, nil
+}
+
+func (f *fakeLocal) ClearMailbox(_ context.Context, id int64) (int, error) {
+	f.cleared = append(f.cleared, id)
+	return 2, nil
+}
+
+func (f *fakeLocal) DeleteMessages(_ context.Context, _ int64, uids []uint32) (int, error) {
+	f.deleted = append(f.deleted, uids...)
+	return len(uids), f.deleteErr
+}
+
+func (f *fakeLocal) GetMessageRef(context.Context, int64) (store.MessageRef, error) {
+	return f.ref, f.getErr
+}
+
+func (f *fakeLocal) SetFlags(_ context.Context, _ int64, _ uint32, flags []string) error {
+	f.saved, f.savedFlags = true, flags
+	return f.setErr
+}
+
+func newFakes() (*fakeRemote, *fakeLocal) {
+	local := &fakeLocal{ref: store.MessageRef{ID: 3, AccountID: testAccount, MailboxID: 1, Mailbox: "INBOX", UID: 1118, UIDValidity: 7}}
+	remote := &fakeRemote{mailboxes: []imap.MailboxInfo{
+		{Name: "INBOX"},
+		{Name: "Archive"},
+		{Name: "[Gmail]", Attrs: []string{`\HasChildren`, `\Noselect`}},
+		{Name: "[Gmail]/Trash", Attrs: []string{`\HasNoChildren`, `\Trash`}},
+	}}
+	return remote, local
+}
+
+func TestSetFlagAddsFlagOnServerThenLocally(t *testing.T) {
+	remote, local := newFakes()
+	remote.result = []string{`\Seen`}
+
+	err := New(remote, local, testAccount).SetFlag(context.Background(), 3, FlagSeen, true)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := updateCall{"INBOX", 7, 1118, imap.AddFlags, []string{`\Seen`}}
+	if len(remote.calls) != 1 || remote.calls[0].mailbox != want.mailbox || remote.calls[0].uidValidity != want.uidValidity ||
+		remote.calls[0].uid != want.uid || remote.calls[0].op != want.op || !slices.Equal(remote.calls[0].flags, want.flags) {
+		t.Errorf("server call = %+v, want %+v", remote.calls, want)
+	}
+	if !local.saved || !slices.Equal(local.savedFlags, []string{`\Seen`}) {
+		t.Errorf("local flags = %v (saved %v), want [\\Seen]", local.savedFlags, local.saved)
+	}
+}
+
+func TestSetFlagRemoves(t *testing.T) {
+	remote, local := newFakes()
+	remote.result = []string{}
+
+	if err := New(remote, local, testAccount).SetFlag(context.Background(), 3, FlagStarred, false); err != nil {
+		t.Fatal(err)
+	}
+
+	if remote.calls[0].op != imap.RemoveFlags {
+		t.Errorf("op = %v, want RemoveFlags", remote.calls[0].op)
+	}
+}
+
+func TestSetFlagStoresWhatTheServerReports(t *testing.T) {
+	remote, local := newFakes()
+	// The server returns more flags (and \Recent in odd order); we store them normalized.
+	remote.result = []string{`\Seen`, `\Recent`, `$Forwarded`, `\Flagged`}
+
+	if err := New(remote, local, testAccount).SetFlag(context.Background(), 3, FlagSeen, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if want := []string{`$Forwarded`, `\Flagged`, `\Seen`}; !slices.Equal(local.savedFlags, want) {
+		t.Errorf("saved flags = %q, want %q", local.savedFlags, want)
+	}
+}
+
+func TestSetFlagUnknownMessage(t *testing.T) {
+	remote, local := newFakes()
+	local.getErr = store.ErrNotFound
+
+	err := New(remote, local, testAccount).SetFlag(context.Background(), 99, FlagSeen, true)
+
+	if !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("error = %v, want store.ErrNotFound", err)
+	}
+	if len(remote.calls) != 0 {
+		t.Errorf("the server was contacted for an unknown message: %+v", remote.calls)
+	}
+}
+
+func TestSetFlagServerFailureLeavesLocalCopyUntouched(t *testing.T) {
+	for _, serverErr := range []error{errBoom, imap.ErrUIDValidityChanged, imap.ErrMessageGone} {
+		remote, local := newFakes()
+		remote.err = serverErr
+
+		err := New(remote, local, testAccount).SetFlag(context.Background(), 3, FlagSeen, true)
+
+		if !errors.Is(err, serverErr) {
+			t.Errorf("error = %v, want it to wrap %v", err, serverErr)
+		}
+		if local.saved {
+			t.Errorf("local copy was changed although the server failed with %v", serverErr)
+		}
+	}
+}
+
+func TestSetFlagLocalFailureIsReported(t *testing.T) {
+	remote, local := newFakes()
+	remote.result = []string{`\Seen`}
+	local.setErr = errBoom
+
+	err := New(remote, local, testAccount).SetFlag(context.Background(), 3, FlagSeen, true)
+
+	if !errors.Is(err, errBoom) {
+		t.Errorf("error = %v, want it to wrap errBoom", err)
+	}
+}
+
+func TestMoveMovesOnServerThenForgetsLocally(t *testing.T) {
+	remote, local := newFakes()
+
+	err := New(remote, local, testAccount).Move(context.Background(), 3, "Archive")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (moveCall{"INBOX", 7, 1118, "Archive"}); len(remote.moves) != 1 || remote.moves[0] != want {
+		t.Errorf("server moves = %+v, want %+v", remote.moves, want)
+	}
+	if !slices.Equal(local.deleted, []uint32{1118}) {
+		t.Errorf("locally deleted uids = %v, want [1118]", local.deleted)
+	}
+}
+
+func TestMoveToTheSameMailboxIsRejected(t *testing.T) {
+	// INBOX is case-insensitive in IMAP, so "inbox" is the same mailbox.
+	for _, dest := range []string{"INBOX", "inbox"} {
+		remote, local := newFakes()
+
+		err := New(remote, local, testAccount).Move(context.Background(), 3, dest)
+
+		if !errors.Is(err, ErrAlreadyThere) {
+			t.Errorf("Move to %q: error = %v, want ErrAlreadyThere", dest, err)
+		}
+		if len(remote.moves) != 0 || len(local.deleted) != 0 {
+			t.Errorf("something was changed: moves %v, deleted %v", remote.moves, local.deleted)
+		}
+	}
+}
+
+func TestMoveToAMailboxThatCannotHoldMessages(t *testing.T) {
+	for _, dest := range []string{"Arhiva", "archive", "[Gmail]"} {
+		remote, local := newFakes()
+
+		err := New(remote, local, testAccount).Move(context.Background(), 3, dest)
+
+		if !errors.Is(err, ErrNoSuchMailbox) {
+			t.Errorf("Move to %q: error = %v, want ErrNoSuchMailbox", dest, err)
+		}
+		if len(remote.moves) != 0 {
+			t.Errorf("Move to %q still asked the server to move: %+v", dest, remote.moves)
+		}
+	}
+}
+
+func TestMoveListFailure(t *testing.T) {
+	remote, local := newFakes()
+	remote.listErr = errBoom
+
+	err := New(remote, local, testAccount).Move(context.Background(), 3, "Archive")
+
+	if !errors.Is(err, errBoom) || len(remote.moves) != 0 {
+		t.Errorf("error = %v, moves = %v, want errBoom and no move", err, remote.moves)
+	}
+}
+
+func TestMoveServerFailureLeavesLocalCopyUntouched(t *testing.T) {
+	for _, serverErr := range []error{errBoom, imap.ErrUIDValidityChanged, imap.ErrMessageGone} {
+		remote, local := newFakes()
+		remote.moveErr = serverErr
+
+		err := New(remote, local, testAccount).Move(context.Background(), 3, "Archive")
+
+		if !errors.Is(err, serverErr) {
+			t.Errorf("error = %v, want it to wrap %v", err, serverErr)
+		}
+		if len(local.deleted) != 0 {
+			t.Errorf("local copy was deleted although the server failed with %v", serverErr)
+		}
+	}
+}
+
+func TestMoveUnknownMessage(t *testing.T) {
+	remote, local := newFakes()
+	local.getErr = store.ErrNotFound
+
+	err := New(remote, local, testAccount).Move(context.Background(), 99, "Archive")
+
+	if !errors.Is(err, store.ErrNotFound) || len(remote.moves) != 0 {
+		t.Errorf("error = %v, moves = %v, want ErrNotFound and no server call", err, remote.moves)
+	}
+}
+
+func TestMoveLocalFailureIsReported(t *testing.T) {
+	remote, local := newFakes()
+	local.deleteErr = errBoom
+
+	err := New(remote, local, testAccount).Move(context.Background(), 3, "Archive")
+
+	if !errors.Is(err, errBoom) {
+		t.Errorf("error = %v, want it to wrap errBoom", err)
+	}
+}
+
+func TestDeleteMovesToTheTrashMailbox(t *testing.T) {
+	remote, local := newFakes()
+	remote.mailboxes = []imap.MailboxInfo{
+		{Name: "INBOX"},
+		{Name: "[Gmail]/Spam", Attrs: []string{`\Junk`}},
+		{Name: "[Gmail]/Trash", Attrs: []string{`\HasNoChildren`, `\Trash`}},
+	}
+
+	trash, err := New(remote, local, testAccount).Delete(context.Background(), 3)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if trash != "[Gmail]/Trash" {
+		t.Errorf("trash = %q, want [Gmail]/Trash", trash)
+	}
+	if len(remote.moves) != 1 || remote.moves[0].dest != "[Gmail]/Trash" {
+		t.Errorf("server moves = %+v, want one move to [Gmail]/Trash", remote.moves)
+	}
+}
+
+func TestDeleteWithoutTrashMailbox(t *testing.T) {
+	remote, local := newFakes()
+	remote.mailboxes = []imap.MailboxInfo{{Name: "INBOX"}, {Name: "Archive"}}
+
+	_, err := New(remote, local, testAccount).Delete(context.Background(), 3)
+
+	if !errors.Is(err, ErrNoTrash) {
+		t.Fatalf("error = %v, want ErrNoTrash", err)
+	}
+	if len(remote.moves) != 0 {
+		t.Errorf("a message was moved although no Trash mailbox exists: %+v", remote.moves)
+	}
+}
+
+func TestDeleteListFailure(t *testing.T) {
+	remote, local := newFakes()
+	remote.listErr = errBoom
+
+	_, err := New(remote, local, testAccount).Delete(context.Background(), 3)
+
+	if !errors.Is(err, errBoom) || len(remote.moves) != 0 {
+		t.Errorf("error = %v, moves = %v, want errBoom and no move", err, remote.moves)
+	}
+}
+
+func TestDeleteFromTheTrash(t *testing.T) {
+	remote, local := newFakes()
+	local.ref.Mailbox = "[Gmail]/Trash"
+
+	_, err := New(remote, local, testAccount).Delete(context.Background(), 3)
+
+	if !errors.Is(err, ErrAlreadyThere) || len(remote.moves) != 0 {
+		t.Errorf("error = %v, moves = %v, want ErrAlreadyThere and no move", err, remote.moves)
+	}
+}
+
+func TestDeleteUnknownMessage(t *testing.T) {
+	remote, local := newFakes()
+	local.getErr = store.ErrNotFound
+
+	_, err := New(remote, local, testAccount).Delete(context.Background(), 99)
+
+	if !errors.Is(err, store.ErrNotFound) || len(remote.moves) != 0 {
+		t.Errorf("error = %v, moves = %v, want ErrNotFound and no server call", err, remote.moves)
+	}
+}
+
+func TestMailboxes(t *testing.T) {
+	remote, local := newFakes()
+
+	boxes, err := New(remote, local, testAccount).Mailboxes(context.Background())
+
+	if err != nil || len(boxes) != len(remote.mailboxes) {
+		t.Errorf("Mailboxes = %v, %v, want the server's list", boxes, err)
+	}
+}
+
+func TestReadPartAsksTheServerWhereTheMessageIs(t *testing.T) {
+	remote, local := newFakes()
+	var got []byte
+	err := New(remote, local, testAccount).ReadPart(context.Background(), 3, "2", func(r io.Reader) error {
+		var err error
+		got, err = io.ReadAll(r)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(remote.reads, []string{"INBOX 7 1118 2"}) || string(got) != "content of 2" {
+		t.Errorf("server reads %v, content %q", remote.reads, got)
+	}
+
+	remote.readErr = imap.ErrMessageGone
+	err = New(remote, local, testAccount).ReadPart(context.Background(), 3, "2", func(io.Reader) error { return nil })
+	if !errors.Is(err, imap.ErrMessageGone) {
+		t.Errorf("error = %v, want ErrMessageGone", err)
+	}
+}
+
+func TestRefusesAMessageOfAnotherAccount(t *testing.T) {
+	remote, local := newFakes()
+	local.ref.AccountID = testAccount + 1
+
+	err := New(remote, local, testAccount).SetFlag(context.Background(), 3, FlagSeen, true)
+	if !errors.Is(err, store.ErrNotFound) || !strings.Contains(err.Error(), "another account") {
+		t.Errorf("err = %v, want not found, for another account", err)
+	}
+	if len(remote.calls) != 0 {
+		t.Errorf("the server was asked %v, want nothing", remote.calls)
+	}
+}
+
+func TestDeleteForever(t *testing.T) {
+	remote, local := newFakes()
+	ctx := context.Background()
+
+	// In INBOX: refused, nothing happens anywhere.
+	err := New(remote, local, testAccount).DeleteForever(ctx, 3)
+	if !errors.Is(err, ErrNotTrash) || len(remote.forever) != 0 || len(local.deleted) != 0 {
+		t.Fatalf("in INBOX: err %v, server %v, local %v; want ErrNotTrash and nothing done", err, remote.forever, local.deleted)
+	}
+
+	for _, role := range []string{"trash", "junk"} {
+		remote, local := newFakes()
+		local.ref.Role, local.ref.Mailbox = role, "Bin"
+		if err := New(remote, local, testAccount).DeleteForever(ctx, 3); err != nil {
+			t.Fatalf("in %s: %v", role, err)
+		}
+		if !slices.Equal(remote.forever, []string{"Bin 7 1118"}) || !slices.Equal(local.deleted, []uint32{1118}) {
+			t.Errorf("in %s: server %v, local %v", role, remote.forever, local.deleted)
+		}
+	}
+
+	// The server refuses: nothing is deleted here.
+	remote, local = newFakes()
+	local.ref.Role = "trash"
+	remote.purgeErr = imap.ErrMessageGone
+	if err := New(remote, local, testAccount).DeleteForever(ctx, 3); !errors.Is(err, imap.ErrMessageGone) || len(local.deleted) != 0 {
+		t.Errorf("server error: err %v, local %v", err, local.deleted)
+	}
+}
+
+func TestEmpty(t *testing.T) {
+	ctx := context.Background()
+	tests := []struct {
+		name    string
+		mailbox store.Mailbox
+		want    error
+	}{
+		{"trash", store.Mailbox{ID: 9, AccountID: testAccount, Name: "[Gmail]/Trash", Role: "trash"}, nil},
+		{"spam", store.Mailbox{ID: 9, AccountID: testAccount, Name: "Junk", Role: "junk"}, nil},
+		{"inbox", store.Mailbox{ID: 9, AccountID: testAccount, Name: "INBOX", Role: "inbox"}, ErrNotTrash},
+		{"another account", store.Mailbox{ID: 9, AccountID: testAccount + 1, Name: "Trash", Role: "trash"}, store.ErrNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			remote, local := newFakes()
+			local.mailbox = tt.mailbox
+			remote.emptyN = 5
+			n, err := New(remote, local, testAccount).Empty(ctx, 9)
+			if !errors.Is(err, tt.want) {
+				t.Fatalf("err = %v, want %v", err, tt.want)
+			}
+			if tt.want != nil {
+				if len(remote.emptied) != 0 || len(local.cleared) != 0 {
+					t.Errorf("refused, but server %v, local %v", remote.emptied, local.cleared)
+				}
+				return
+			}
+			if n != 5 || !slices.Equal(remote.emptied, []string{tt.mailbox.Name}) || !slices.Equal(local.cleared, []int64{9}) {
+				t.Errorf("n %d, server %v, local %v", n, remote.emptied, local.cleared)
+			}
+		})
+	}
+}

@@ -1,0 +1,7 @@
+# New issues start from one of the forms next to this file. A security
+# problem goes to a private report instead (SECURITY.md).
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/vedranw/homemail/security/advisories/new
+    about: Privately, so it can be fixed before it is public. Please do not open an issue for it.

@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- viewport-fit=cover: as an installed app on a phone with a notch, the page
+     reaches the edges; app.css keeps the content inside the safe area. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HomeMail</title>
+<!-- Installing it as an app on a phone or a computer: its name, icons and
+     colours. The bar above the app takes the colour of the header. -->
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#f0ece1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href="/app.css">
+<!-- Runs at once, before anything is drawn: sets the saved theme. -->
+<script src="/theme.js"></script>
+<!-- A module script runs after the page is parsed, so it can find every element. -->
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<!-- The icons, drawn once: <svg class="icon"><use href="#i-reply"/></svg>
+     shows one anywhere in the page, and app.js's icon() makes the same.
+     They are lines on a 24 by 24 grid in the colour of the text around
+     them (app.css .icon), so they follow the theme. Each one is the usual
+     sign for its action, next to a word, never instead of it. -->
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-compose" viewBox="0 0 24 24"><path d="M12 20h8"/><path d="M16.4 3.6a2.1 2.1 0 0 1 3 3L7.5 18.5l-4 1 1-4z"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13h5l1.5 2.5h5L16 13h5"/><path d="M6.2 5h11.6a1 1 0 0 1 .9.6L21 13v5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18v-5l2.3-7.4a1 1 0 0 1 .9-.6z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></symbol>
+  <symbol id="i-important" viewBox="0 0 24 24"><path d="M3.5 6h11l5 6-5 6h-11l4-6z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10.5 13.5"/><path d="M21 3l-6.5 18-4-7.5L3 9.5z"/></symbol>
+  <symbol id="i-draft" viewBox="0 0 24 24"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></symbol>
+  <symbol id="i-all-mail" viewBox="0 0 24 24"><rect x="3" y="8" width="15" height="12" rx="1.5"/><path d="m3 9.5 7.5 5 7.5-5"/><path d="M6.5 4.5h13A1.5 1.5 0 0 1 21 6v10"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4.5" rx="1"/><path d="M5 8.5V19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8.5"/><path d="M10 12.5h4"/></symbol>
+  <symbol id="i-spam" viewBox="0 0 24 24"><path d="M8.3 3h7.4L21 8.3v7.4L15.7 21H8.3L3 15.7V8.3z"/><path d="M12 7.5v5"/><path d="M12 16.2v.1"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V7"/><path d="m6 7 .9 12.6A1.5 1.5 0 0 0 8.4 21h7.2a1.5 1.5 0 0 0 1.5-1.4L18 7"/><path d="M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.5h8.8A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4.2l2 2.5h8.8A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M8.5 13.5h6.5"/><path d="m12.5 11 2.5 2.5-2.5 2.5"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 15 4 10l5-5"/><path d="M4 10h10a6 6 0 0 1 6 6v3"/></symbol>
+  <symbol id="i-reply-all" viewBox="0 0 24 24"><path d="M8 15 3 10l5-5"/><path d="m13 15-5-5 5-5"/><path d="M8 10h7a6 6 0 0 1 6 6v3"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="i-mail-open" viewBox="0 0 24 24"><path d="M3 10.2 12 4l9 6.2V19a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19z"/><path d="m3 10.2 9 6 9-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5"/><path d="m11 18-6-6 6-6"/></symbol>
+  <symbol id="i-attach" viewBox="0 0 24 24"><path d="m20 11.5-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.8-8.8a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.9 1.9 0 0 1-2.7-2.7l8-8"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5L19.5 7"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 15.5-4.5-4.5L6 20"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></symbol>
+  <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+  <symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-3.5 7.1"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 8 2.5 8h-17S6 15 6 9z"/><path d="M10.2 20.5a2 2 0 0 0 3.6 0"/></symbol>
+  <symbol id="i-sync" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 0 1-14.8 5.7l-2.2-2.2"/><path d="M3.5 20v-4.5H8"/><path d="M3.5 12a8.5 8.5 0 0 1 14.8-5.7l2.2 2.2"/><path d="M20.5 4v4.5H16"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 20.5H5.5A1.5 1.5 0 0 1 4 19V5a1.5 1.5 0 0 1 1.5-1.5H9"/><path d="m15.5 16.5 4.5-4.5-4.5-4.5"/><path d="M20 12H9"/></symbol>
+  <symbol id="i-devices" viewBox="0 0 24 24"><rect x="2.5" y="4" width="13.5" height="10" rx="1.5"/><path d="M6.5 18h5.5M9.25 14v4"/><rect x="17.5" y="8" width="4.5" height="12" rx="1"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M15.5 4.7a3.5 3.5 0 0 1 0 6.6"/><path d="M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8"/><path d="m16 7 3 3"/><path d="m18.5 4.5 2 2"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 10"/></symbol>
+  <!-- The flags of the languages, in their own colours. Some are
+       simplified, as small flags are: the British without the offset in its
+       red diagonals, the Croatian shield without its crown. -->
+  <symbol id="flag-en" viewBox="0 0 60 30" preserveAspectRatio="xMidYMid slice"><rect width="60" height="30" fill="#012169"/><path d="M0 0l60 30M60 0 0 30" stroke="#fff" stroke-width="6"/><path d="M0 0l60 30M60 0 0 30" stroke="#c8102e" stroke-width="2"/><path d="M30 0v30M0 15h60" stroke="#fff" stroke-width="10"/><path d="M30 0v30M0 15h60" stroke="#c8102e" stroke-width="6"/></symbol>
+  <symbol id="flag-de" viewBox="0 0 5 3" preserveAspectRatio="none"><rect width="5" height="1" fill="#000"/><rect y="1" width="5" height="1" fill="#dd0000"/><rect y="2" width="5" height="1" fill="#ffce00"/></symbol>
+  <symbol id="flag-fr" viewBox="0 0 3 2"><rect width="1" height="2" fill="#002654"/><rect x="1" width="1" height="2" fill="#fff"/><rect x="2" width="1" height="2" fill="#ce1126"/></symbol>
+  <symbol id="flag-es" viewBox="0 0 3 2"><rect width="3" height="2" fill="#aa151b"/><rect y="0.5" width="3" height="1" fill="#f1bf00"/></symbol>
+  <symbol id="flag-hr" viewBox="0 0 45 30"><rect width="45" height="10" fill="#ff0000"/><rect y="10" width="45" height="10" fill="#fff"/><rect y="20" width="45" height="10" fill="#171796"/><clipPath id="flag-hr-shield"><path d="M18 6h10v11q0 3.6-5 5q-5-1.4-5-5z"/></clipPath><path d="M18 6h10v11q0 3.6-5 5q-5-1.4-5-5z" fill="#fff"/><g clip-path="url(#flag-hr-shield)" fill="#ff0000"><rect x="18" y="6" width="2" height="2"/><rect x="22" y="6" width="2" height="2"/><rect x="26" y="6" width="2" height="2"/><rect x="20" y="8" width="2" height="2"/><rect x="24" y="8" width="2" height="2"/><rect x="18" y="10" width="2" height="2"/><rect x="22" y="10" width="2" height="2"/><rect x="26" y="10" width="2" height="2"/><rect x="20" y="12" width="2" height="2"/><rect x="24" y="12" width="2" height="2"/><rect x="18" y="14" width="2" height="2"/><rect x="22" y="14" width="2" height="2"/><rect x="26" y="14" width="2" height="2"/><rect x="20" y="16" width="2" height="2"/><rect x="24" y="16" width="2" height="2"/><rect x="18" y="18" width="2" height="2"/><rect x="22" y="18" width="2" height="2"/><rect x="26" y="18" width="2" height="2"/><rect x="20" y="20" width="2" height="2"/><rect x="24" y="20" width="2" height="2"/></g><path d="M18 6h10v11q0 3.6-5 5q-5-1.4-5-5z" fill="none" stroke="#ff0000" stroke-width="0.6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 4.2 2.6 17.5a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4"/><path d="M12 17v.1"/></symbol>
+</svg>
+
+<!-- Shown until the server knows who you are; the mail is behind it. The
+     autocomplete names let the browser's password manager fill it in. -->
+<form id="login" data-testid="login-form" class="login" hidden>
+  <fieldset>
+    <h1>HomeMail</h1>
+    <label><span data-i18n="login.username">Username</span>
+      <input id="login-username" data-testid="login-username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    </label>
+    <label><span data-i18n="login.password">Password</span>
+      <input id="login-password" data-testid="login-password" type="password" autocomplete="current-password" required>
+    </label>
+    <p id="login-error" data-testid="login-error" class="login-error" role="alert" hidden></p>
+    <button class="primary" type="submit" data-i18n="login.submit" data-testid="login-submit">Log in</button>
+  </fieldset>
+</form>
+
+<!-- Shown instead of the login on a fresh install, while there is no user:
+     the server wrote a setup code to its log, and with it the first user is
+     made here. new-password lets the password manager offer one and save
+     it under this username. -->
+<form id="setup" data-testid="setup-form" class="login" hidden>
+  <fieldset>
+    <h1 data-i18n="setup.title">Welcome</h1>
+    <p class="login-hint" data-i18n="setup.hint">There is no user yet. The server wrote a setup code to its log when it started.
+      Enter it, with the username and password you will log in with.</p>
+    <label><span data-i18n="setup.code">Setup code</span>
+      <input id="setup-code" data-testid="setup-code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false"
+             placeholder="XXXX-XXXX-XXXX" required>
+    </label>
+    <label><span data-i18n="login.username">Username</span>
+      <input id="setup-username" data-testid="setup-username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    </label>
+    <label><span data-i18n="login.password">Password</span>
+      <input id="setup-password" data-testid="setup-password" type="password" autocomplete="new-password" minlength="10" required>
+    </label>
+    <label><span data-i18n="setup.repeat">Repeat it</span>
+      <input id="setup-repeat" data-testid="setup-password-repeat" type="password" autocomplete="new-password" required>
+    </label>
+    <p id="setup-error" data-testid="setup-error" class="login-error" role="alert" hidden></p>
+    <button class="primary" type="submit" data-i18n="setup.submit" data-testid="setup-submit">Create user</button>
+  </fieldset>
+</form>
+
+<!-- Shown after a login with a temporary password, which an admin made:
+     the user chooses their own before anything else. The username in a
+     hidden field lets the password manager save the new one under it. -->
+<form id="password-change" data-testid="password-change-form" class="login" hidden>
+  <fieldset>
+    <h1 data-i18n="password.title">Choose your password</h1>
+    <p class="login-hint" data-i18n="password.hint">You logged in with a temporary password. Choose one of your own: from now on only you know it.</p>
+    <input id="password-change-username" type="text" autocomplete="username" hidden>
+    <label><span data-i18n="password.new">New password</span>
+      <input id="password-change-new" data-testid="password-change-new" type="password" autocomplete="new-password" minlength="10" required>
+    </label>
+    <label><span data-i18n="setup.repeat">Repeat it</span>
+      <input id="password-change-repeat" data-testid="password-change-repeat" type="password" autocomplete="new-password" required>
+    </label>
+    <p id="password-change-error" data-testid="password-change-error" class="login-error" role="alert" hidden></p>
+    <button class="primary" type="submit" data-i18n="password.save" data-testid="password-change-submit">Save password</button>
+    <button id="password-change-logout" data-testid="password-change-logout-button" class="link-button" type="button" data-i18n="menu.logout">Log out</button>
+  </fieldset>
+</form>
+
+<div id="app" data-testid="app" class="app" hidden>
+<header class="bar">
+  <!-- The name leads to the start page, the dashboard, and says so. The
+       envelope is drawn in SVG, in the accent colour app.css gives it. -->
+  <h1 class="brand"><a href="#/home">
+    <svg class="brand-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2"/>
+      <path d="m3 7 9 6 9-6"/>
+    </svg>
+    HomeMail <span class="brand-sub" data-i18n="brand.dashboard">Dashboard</span>
+  </a></h1>
+  <p id="new-count" data-testid="new-mail-count" class="new-count" aria-live="polite"></p>
+  <!-- Search: results come as you type, in the list. / puts the cursor here.
+       Beside it Sync mail, from every page; the start page has one too. -->
+  <div class="search-row">
+    <form id="search" data-testid="search-form" class="search" role="search">
+      <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+      <input id="search-input" data-testid="search-input" type="search" placeholder="Search mail" aria-label="Search mail"
+             data-i18n-placeholder="search.placeholder" data-i18n-label="search.placeholder"
+             autocomplete="off" spellcheck="false" enterkeyhint="search">
+    </form>
+    <button id="sync-header" data-testid="header-sync-button" class="sync-button bar-sync" type="button" title="Sync mail" aria-label="Sync mail"
+            data-i18n-title="home.sync" data-i18n-label="home.sync"><svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg></button>
+  </div>
+  <span class="bar-end">
+    <a id="new-message" data-testid="new-message-button" class="button primary" href="#/compose"><svg class="icon" aria-hidden="true"><use href="#i-compose"/></svg><span data-i18n="header.newMessage">New message</span></a>
+    <!-- popovertarget: a click opens and closes the menu, no script needed. -->
+    <button id="user-button" data-testid="user-menu-button" class="user-button" type="button" popovertarget="user-menu">
+      <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span id="user"></span><svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+    </button>
+  </span>
+</header>
+
+<!-- The user menu. A popover is drawn above everything else, and the
+     browser closes it on a click outside it or on Escape. -->
+<div id="user-menu" data-testid="user-menu" class="menu" popover>
+  <fieldset id="theme-choice" data-testid="theme-choice" class="theme-choice">
+    <legend data-i18n="menu.theme">Theme</legend>
+    <label><input type="radio" name="theme" value="system"><span data-i18n="menu.system">System</span></label>
+    <label><input type="radio" name="theme" value="light"><span data-i18n="menu.light">Light</span></label>
+    <label><input type="radio" name="theme" value="dark"><span data-i18n="menu.dark">Dark</span></label>
+  </fieldset>
+  <!-- The language: a flag for each one there is a file for (app.js fills
+       it in from i18n.js). Choosing one reloads the page in it. -->
+  <fieldset id="language-choice" data-testid="language-choice" class="theme-choice language-choice">
+    <legend data-i18n="menu.language">Language</legend>
+  </fieldset>
+  <a class="menu-item" href="#/accounts" data-testid="accounts-link"><svg class="icon" aria-hidden="true"><use href="#i-at"/></svg><span data-i18n="menu.accounts">Accounts</span></a>
+  <!-- Only for an admin. -->
+  <a id="users-link" class="menu-item" href="#/users" data-testid="users-link" hidden><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span data-i18n="menu.users">Users</span></a>
+  <button id="change-password" data-testid="change-password-button" class="menu-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg><span data-i18n="menu.changePassword">Change password</span></button>
+  <!-- Only where the browser offers to install the page as an app. -->
+  <button id="install" data-testid="install-button" class="menu-item" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="menu.install">Install as an app</span></button>
+  <!-- Only where the browser can show notifications of new mail. -->
+  <button id="notifications" data-testid="notifications-button" class="menu-item" type="button" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-bell"/></svg><span data-i18n="menu.notifications">Notifications</span> <span id="notifications-status" class="muted"></span>
+  </button>
+  <button id="logout" data-testid="logout-button" class="menu-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-logout"/></svg><span data-i18n="menu.logout">Log out</span></button>
+  <button id="logout-everywhere" data-testid="logout-everywhere-button" class="menu-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-devices"/></svg><span data-i18n="menu.logoutEverywhere">Log out on every device</span></button>
+  <!-- Which version of the server this is, from /api/me. -->
+  <p id="app-version" data-testid="app-version" class="menu-version"></p>
+</div>
+<!-- Short messages, bottom right: confirmations and errors. Each closes
+     by itself after a while (the bar shows how long) or with its ×; they
+     float over the page, so nothing under them moves. -->
+<div id="toasts" data-testid="toasts" class="toasts"></div>
+<main>
+  <!-- The mailboxes, as links: #/mailbox/<id>. A row of chips on a phone. -->
+  <nav class="nav" aria-label="Mailboxes" data-i18n-label="nav.label">
+    <ul id="mailbox-nav" data-testid="mailbox-nav"></ul>
+  </nav>
+
+  <section id="list-pane" data-testid="message-list-pane" class="list-pane" aria-label="Messages" data-i18n-label="list.label">
+    <!-- The shown mailbox; it stays on top while the list scrolls. -->
+    <div class="list-head">
+      <h2 id="list-title" data-testid="message-list-title"></h2>
+      <!-- Only with search results: look in the whole message, or only in
+           who sent it (app.js turns each word into from:word). -->
+      <span id="search-scope" data-testid="search-scope" class="search-scope" role="group" aria-label="Search in"
+            data-i18n-label="search.scopeLabel" hidden>
+        <button type="button" data-scope="all" data-testid="search-scope-all" data-i18n="search.everywhere">Everywhere</button>
+        <button type="button" data-scope="from" data-testid="search-scope-sender" data-i18n="search.sender">Sender</button>
+      </span>
+      <span id="list-unread" data-testid="message-list-unread" class="muted"></span>
+      <!-- Only in Trash and Spam. -->
+      <button id="empty-mailbox" data-testid="empty-mailbox-button" class="empty-mailbox" type="button" hidden>Empty</button>
+    </div>
+    <ul id="messages" data-testid="message-list" class="messages"></ul>
+    <p id="empty" data-testid="message-list-empty" class="muted center" hidden data-i18n="list.noMessages">No messages here.</p>
+    <button id="more" data-testid="load-more-button" class="more" type="button" hidden data-i18n="list.loadMore">Load more</button>
+    <!-- Under search results: mail that is only on the mail server, older
+         than what the sync stored, is searched there on a click. -->
+    <button id="server-search" data-testid="server-search-button" class="more" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg><span data-i18n="search.serverOlder">Search older mail on the mail server</span></button>
+  </section>
+
+  <section id="reader" data-testid="reader" class="reader" aria-label="Message" data-i18n-label="msg.label">
+    <p id="placeholder" data-testid="reader-placeholder" class="muted center" data-i18n="msg.select">Select a message.</p>
+    <article id="message" data-testid="message-view" class="message" hidden>
+      <div class="toolbar">
+        <button class="back" type="button" data-testid="message-back-button"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg><span data-i18n="msg.back">Back</span></button>
+        <button id="reply-button" data-testid="reply-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-reply"/></svg><span data-i18n="msg.reply">Reply</span></button>
+        <button id="reply-all-button" data-testid="reply-all-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-reply-all"/></svg><span data-i18n="msg.replyAll">Reply all</span></button>
+        <button id="toggle-seen" data-testid="toggle-seen-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg><span data-i18n="msg.markUnread">Mark unread</span></button>
+        <button id="toggle-star" data-testid="toggle-star-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg><span data-i18n="msg.star">Star</span></button>
+        <!-- A list cannot hold an icon; it sits on top, on the left. -->
+        <span class="select-icon">
+          <svg class="icon" aria-hidden="true"><use href="#i-move"/></svg>
+          <select id="move-to" data-testid="move-to-select" aria-label="Move to another mailbox" data-i18n-label="msg.moveLabel">
+            <option value="" data-i18n="msg.moveTo">Move to…</option>
+          </select>
+        </span>
+        <button id="delete" data-testid="delete-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg><span data-i18n="msg.delete">Delete</span></button>
+        <!-- Not spam in Spam; Spam everywhere else but Trash. -->
+        <button id="not-spam" data-testid="not-spam-button" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span data-i18n="msg.notSpam">Not spam</span></button>
+        <button id="report-spam" data-testid="report-spam-button" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-spam"/></svg><span data-i18n="msg.spam">Spam</span></button>
+      </div>
+      <h2 id="subject" data-testid="message-subject" class="subject-line"></h2>
+      <dl id="headers" data-testid="message-headers" class="headers"></dl>
+      <ul id="attachments" data-testid="attachment-list" class="attachments" hidden></ul>
+
+      <!-- The answer. The server decides who it goes to (Reply-To or the
+           sender, plus the others for Reply all) and quotes the original. -->
+      <form id="reply" data-testid="reply-form" class="compose" hidden>
+        <fieldset>
+          <p id="reply-to" data-testid="reply-recipients" class="muted"></p>
+          <textarea id="reply-body" data-testid="reply-body" rows="8" required aria-label="Your answer" data-i18n-label="reply.label"></textarea>
+          <ul id="reply-files" data-testid="reply-files" class="attachments files" aria-label="Files to send" data-i18n-label="files.label" hidden></ul>
+          <input id="reply-file-input" data-testid="reply-file-input" type="file" multiple hidden>
+          <p class="actions">
+            <button class="primary" type="submit" data-testid="reply-send-button"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><span data-i18n="send.send">Send</span></button>
+            <button id="reply-attach" data-testid="reply-attach-button" type="button" title="Or drop files on the answer" data-i18n-title="reply.attachTitle"><svg class="icon" aria-hidden="true"><use href="#i-attach"/></svg><span data-i18n="files.attach">Attach files</span></button>
+            <button id="reply-cancel" data-testid="reply-cancel-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="reply.cancel">Cancel</span></button>
+            <label class="receipt-option" title="The recipient's mail program asks them whether to tell you that they opened it. Gmail and Apple Mail never do." data-i18n-title="send.readReceiptTitle"><input id="reply-receipt" data-testid="reply-read-receipt" type="checkbox"><span data-i18n="send.readReceipt">Ask for a read receipt</span></label>
+            <span class="muted" data-i18n="send.shortcut">Ctrl+Enter sends</span>
+          </p>
+        </fieldset>
+      </form>
+
+      <!-- The sender asks for a read receipt (RFC 8098). Nothing goes out
+           unless the user says so. -->
+      <p id="receipt-bar" data-testid="receipt-request" class="images-bar receipt-bar" hidden>
+        <span id="receipt-text" data-testid="receipt-request-text"></span>
+        <button id="receipt-send" data-testid="receipt-send-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg><span data-i18n="receipt.send">Send read receipt</span></button>
+        <button id="receipt-decline" data-testid="receipt-decline-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="receipt.decline">Don't send</span></button>
+      </p>
+      <p id="images-bar" data-testid="images-bar" class="images-bar" hidden>
+        <span data-i18n="msg.imagesBlocked">External images are blocked, so the sender cannot see that you read this.</span>
+        <button id="show-images" data-testid="show-images-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span data-i18n="msg.showImages">Show images</span></button>
+        <!-- Tracking pixels found in the mail: they stay blocked. -->
+        <span id="trackers" data-testid="trackers-blocked" class="trackers" hidden></span>
+      </p>
+      <!-- The mail's own HTML, from /api/messages/:id/html. sandbox without
+           allow-scripts and allow-same-origin: no script runs in it, and it
+           cannot reach this page or the API. allow-popups lets its links open
+           in a new tab. -->
+      <iframe id="html-body" data-testid="message-body-html" class="html-body" title="Message" data-i18n-title="msg.label"
+              sandbox="allow-popups allow-popups-to-escape-sandbox"
+              referrerpolicy="no-referrer" hidden></iframe>
+      <pre id="text-body" data-testid="message-body-text" class="text-body" hidden></pre>
+    </article>
+
+    <!-- A new message, at #/compose. What is typed stays here while you look
+         at other mail, until it is sent. -->
+    <form id="compose" data-testid="compose-form" class="compose message" hidden>
+      <fieldset>
+        <div class="toolbar">
+          <button class="back" type="button" data-testid="compose-back-button"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg><span data-i18n="msg.back">Back</span></button>
+          <h2 class="subject-line" data-i18n="header.newMessage">New message</h2>
+        </div>
+        <!-- Only with more than one account. -->
+        <label id="compose-from-row" hidden><span data-i18n="header.from">From</span>
+          <select id="compose-from" data-testid="compose-from"></select>
+        </label>
+        <label><span data-i18n="header.to">To</span>
+          <input id="compose-to" data-testid="compose-to" required autocomplete="off"
+                 placeholder="john.doe@example.com, Jane Smith &lt;jane.smith@example.org&gt;">
+        </label>
+        <label><span data-i18n="header.cc">Cc</span>
+          <input id="compose-cc" data-testid="compose-cc" autocomplete="off" placeholder="optional" data-i18n-placeholder="compose.optional">
+        </label>
+        <!-- Bcc get the message too; nobody else sees that they did. -->
+        <label><span data-i18n="header.bcc">Bcc</span>
+          <input id="compose-bcc" data-testid="compose-bcc" autocomplete="off" placeholder="optional, hidden from the others"
+                 data-i18n-placeholder="compose.bccHint">
+        </label>
+        <label><span data-i18n="header.subject">Subject</span>
+          <input id="compose-subject" data-testid="compose-subject" required>
+        </label>
+        <textarea id="compose-body" data-testid="compose-body" rows="14" aria-label="Message" data-i18n-label="msg.label"></textarea>
+        <!-- Files to send, chosen with the button or dropped on the form. -->
+        <ul id="compose-files" data-testid="compose-files" class="attachments files" aria-label="Files to send" data-i18n-label="files.label" hidden></ul>
+        <input id="compose-file-input" data-testid="compose-file-input" type="file" multiple hidden>
+        <p class="actions">
+          <button class="primary" type="submit" data-testid="compose-send-button"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><span data-i18n="send.send">Send</span></button>
+          <button id="compose-attach" data-testid="compose-attach-button" type="button" title="Or drop files on the message" data-i18n-title="compose.attachTitle"><svg class="icon" aria-hidden="true"><use href="#i-attach"/></svg><span data-i18n="files.attach">Attach files</span></button>
+          <label class="receipt-option" title="The recipient's mail program asks them whether to tell you that they opened it. Gmail and Apple Mail never do." data-i18n-title="send.readReceiptTitle"><input id="compose-receipt" data-testid="compose-read-receipt" type="checkbox"><span data-i18n="send.readReceipt">Ask for a read receipt</span></label>
+          <span class="muted" data-i18n="send.shortcut">Ctrl+Enter sends</span>
+        </p>
+      </fieldset>
+    </form>
+  </section>
+
+  <!-- The start page, at #/home, in place of the list and the message. -->
+  <section id="home" data-testid="home-page" class="page home" aria-label="Start page" data-i18n-label="home.label" hidden>
+    <h2 id="home-greeting" data-testid="home-greeting" class="home-greeting"></h2>
+    <p class="home-news">
+      <span id="home-count" data-testid="home-new-mail"></span>
+      <a id="home-inbox" data-testid="home-inbox-link" class="button" href="#/"><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span data-i18n="home.openInbox">Open inbox</span></a>
+      <!-- Syncs every account now, without waiting for the next round; what
+           it brought shows beside it. -->
+      <span class="home-sync">
+        <button id="sync" data-testid="home-sync-button" class="button sync-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg><span data-i18n="home.sync">Sync mail</span></button>
+        <span id="sync-status" data-testid="home-sync-status" class="home-sync-status" aria-live="polite"></span>
+      </span>
+    </p>
+
+    <!-- What arrived in the last days, counted by kind, day and sender. -->
+    <section id="dash" data-testid="dashboard" class="dash" aria-labelledby="dash-title">
+      <div class="dash-head">
+        <h3 id="dash-title" data-i18n="dash.title">Your mail</h3>
+        <!-- Only with more than one account. -->
+        <select id="dash-account" data-testid="dashboard-account" aria-label="Account" data-i18n-label="dash.account" hidden></select>
+        <fieldset id="dash-period" data-testid="dashboard-period" class="period">
+          <legend class="visually-hidden" data-i18n="dash.period">Period</legend>
+          <label><input type="radio" name="period" value="7" checked> <span data-i18n="dash.week">7 days</span></label>
+          <label><input type="radio" name="period" value="30"> <span data-i18n="dash.month">30 days</span></label>
+        </fieldset>
+        <span id="dash-status" data-testid="dashboard-status" class="muted" role="status"></span>
+      </div>
+      <ul id="dash-tiles" data-testid="dashboard-tiles" class="dash-tiles"></ul>
+      <div class="dash-card">
+        <h4><span data-i18n="dash.byDay">By day</span> <span id="dash-peak" class="muted"></span></h4>
+        <div id="dash-legend" class="dash-legend"></div>
+        <div class="dash-plot">
+          <div id="dash-chart" data-testid="dashboard-chart" class="dash-chart" role="group" aria-label="Received mail by day" data-i18n-label="dash.chartLabel"></div>
+          <div id="dash-axis" class="dash-axis" aria-hidden="true"></div>
+          <div id="dash-tip" class="dash-tip" hidden></div>
+        </div>
+      </div>
+      <div class="dash-lists">
+        <div class="dash-card">
+          <h4 data-i18n="dash.topSenders">Top senders</h4>
+          <ol id="dash-senders" data-testid="dashboard-senders" class="dash-bars"></ol>
+        </div>
+        <div class="dash-card">
+          <h4 data-i18n="dash.spamFrom">Spam from</h4>
+          <ol id="dash-spam" data-testid="dashboard-spam" class="dash-bars spam"></ol>
+        </div>
+        <div class="dash-card">
+          <h4 data-i18n="kind.newsletter">Newsletters</h4>
+          <ol id="dash-news" data-testid="dashboard-newsletters" class="dash-news"></ol>
+        </div>
+      </div>
+    </section>
+
+    <h3 class="home-section" data-i18n="nav.label">Mailboxes</h3>
+    <ul id="home-mailboxes" data-testid="home-mailboxes" class="home-mailboxes"></ul>
+  </section>
+
+  <!-- The accounts, at #/accounts: the mail accounts, and a form to add one.
+       Only the address and the password are needed; the servers are
+       guessed, and Advanced shows the guess and lets it be changed. -->
+  <section id="accounts" data-testid="accounts-page" class="page" aria-labelledby="accounts-title" hidden>
+    <h2 id="accounts-title" class="home-greeting" data-i18n="menu.accounts">Accounts</h2>
+    <ul id="account-list" data-testid="account-list" class="account-list"></ul>
+    <p id="account-order-hint" class="muted account-order-hint" data-i18n="accounts.orderHint" hidden>The accounts come in this order everywhere. On a computer you can also drag an account's name in the list of mailboxes.</p>
+
+    <button id="add-account" data-testid="add-account-button" class="primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="home.addAccount">Add an account</span></button>
+  </section>
+
+  <!-- For an admin: who may log in. A new user gets a temporary password,
+       shown here once, which they replace at their first login. -->
+  <section id="users" data-testid="users-page" class="page" aria-labelledby="users-title" hidden>
+    <h2 id="users-title" class="home-greeting" data-i18n="menu.users">Users</h2>
+    <p class="muted" data-i18n="users.hint">Each user has mail of their own: they add their accounts when they first log in, and see only those.</p>
+    <div id="user-password" data-testid="temporary-password" class="user-password" role="status" hidden>
+      <p id="user-password-for"></p>
+      <p class="user-password-line">
+        <code id="user-password-text" data-testid="temporary-password-text"></code>
+        <button id="user-password-copy" data-testid="temporary-password-copy-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span data-i18n="users.copy">Copy</span></button>
+      </p>
+      <p id="user-password-hint" class="muted"></p>
+    </div>
+    <ul id="user-list" data-testid="user-list" class="account-list"></ul>
+    <form id="add-user" data-testid="add-user-form" class="add-user">
+      <label><span data-i18n="login.username">Username</span>
+        <input id="add-user-name" data-testid="add-user-username" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <button class="primary" type="submit" data-testid="add-user-submit"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="users.add">Add user</span></button>
+    </form>
+  </section>
+</main>
+<!-- A thin line at the bottom: when the mail was last synced. -->
+<footer id="status-bar" data-testid="status-bar" class="status-bar" role="status" aria-live="polite"></footer>
+<!-- The wizard that adds an account, step by step: the address, then the
+     password with what this provider needs for it, then a login at both
+     servers, then the first sync. A modal dialog: the page behind it waits,
+     and Escape closes it. -->
+<dialog id="wizard" data-testid="account-wizard" class="modal wizard" aria-labelledby="wizard-title">
+  <form id="wizard-form">
+    <div class="modal-head">
+      <h2 id="wizard-title" data-i18n="home.addAccount">Add an account</h2>
+      <button id="wz-close" data-testid="wizard-close-button" class="modal-close" type="button" aria-label="Close" data-i18n-label="wizard.close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <ol class="wizard-steps">
+      <li data-step="address" data-i18n="wizard.stepAddress">Address</li>
+      <li data-step="password" data-i18n="login.password">Password</li>
+      <li data-step="check" data-i18n="wizard.stepCheck">Check</li>
+      <li data-step="done" data-i18n="wizard.stepDone">Done</li>
+    </ol>
+
+    <section class="wz-step" data-step="address">
+      <label><span data-i18n="wizard.email">Your e-mail address</span>
+        <input id="wz-email" data-testid="wizard-email" type="email" autocomplete="off" spellcheck="false" placeholder="john.doe@example.com">
+      </label>
+      <label><span data-i18n="wizard.name">A name, to tell the accounts apart</span>
+        <input id="wz-name" data-testid="wizard-name" autocomplete="off" placeholder="optional, such as Work" data-i18n-placeholder="wizard.namePlaceholder">
+      </label>
+    </section>
+
+    <section class="wz-step" data-step="password" hidden>
+      <div id="wz-provider" data-testid="wizard-provider" class="wz-provider"></div>
+      <label><span data-i18n="login.password">Password</span>
+        <!-- new-password: the browser must not fill in the login of this site. -->
+        <input id="wz-password" data-testid="wizard-password" type="password" autocomplete="new-password">
+      </label>
+      <p class="muted hint" data-i18n="wizard.passwordHint">It is stored encrypted, and used only to log in to your mail servers.</p>
+      <details id="wz-advanced" data-testid="wizard-advanced" class="acc-advanced">
+        <summary data-i18n="wizard.advanced">Advanced: servers</summary>
+        <div class="acc-servers">
+          <label><span data-i18n="wizard.imapServer">IMAP server (receiving)</span> <input id="wz-imap-host" data-testid="wizard-imap-host" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="wizard.port">Port</span> <input id="wz-imap-port" data-testid="wizard-imap-port" inputmode="numeric" autocomplete="off"></label>
+          <label><span data-i18n="wizard.smtpServer">SMTP server (sending)</span> <input id="wz-smtp-host" data-testid="wizard-smtp-host" autocomplete="off" spellcheck="false"></label>
+          <label><span data-i18n="wizard.port">Port</span> <input id="wz-smtp-port" data-testid="wizard-smtp-port" inputmode="numeric" autocomplete="off"></label>
+          <label><span data-i18n="wizard.security">Security</span>
+            <select id="wz-smtp-security" data-testid="wizard-smtp-security">
+              <option value="" data-i18n="wizard.guessOption">Guess</option>
+              <option value="tls">TLS (port 465)</option>
+              <option value="starttls">STARTTLS (port 587)</option>
+            </select>
+          </label>
+          <label><span data-i18n="wizard.loginName">Login name</span> <input id="wz-username" data-testid="wizard-username" autocomplete="off" spellcheck="false"
+                                   placeholder="the address" data-i18n-placeholder="wizard.loginNamePlaceholder"></label>
+        </div>
+      </details>
+    </section>
+
+    <section class="wz-step" data-step="check" hidden>
+      <ul class="wz-checks">
+        <li id="wz-imap" data-testid="wizard-imap-check"><span class="wz-mark" aria-hidden="true"></span>
+          <div><strong data-i18n="wizard.receiving">Receiving mail</strong> <span class="muted wz-host"></span>
+            <p class="wz-advice" hidden></p></div></li>
+        <li id="wz-smtp" data-testid="wizard-smtp-check"><span class="wz-mark" aria-hidden="true"></span>
+          <div><strong data-i18n="wizard.sending">Sending mail</strong> <span class="muted wz-host"></span>
+            <p class="wz-advice" hidden></p></div></li>
+      </ul>
+      <p id="wz-error" data-testid="wizard-error" class="form-error" role="alert" hidden></p>
+    </section>
+
+    <section class="wz-step" data-step="done" hidden>
+      <p id="wz-done" data-testid="wizard-done" class="wz-done"></p>
+      <p id="wz-progress" data-testid="wizard-progress" class="muted" role="status"></p>
+    </section>
+
+    <div class="modal-actions">
+      <button id="wz-back" data-testid="wizard-back-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg><span data-i18n="msg.back">Back</span></button>
+      <button id="wz-next" data-testid="wizard-next-button" class="primary" type="submit">Next</button>
+    </div>
+  </form>
+</dialog>
+<!-- A question before something that cannot be undone, in place of the
+     browser's confirm(): ask() in app.js writes the question and the
+     buttons. The same frame as the wizard; method="dialog" closes it with
+     the value of the button that was pressed. -->
+<!-- Changing one's own password asks for the current one first. -->
+<dialog id="password-dialog" data-testid="password-dialog" class="modal modal-small" aria-labelledby="password-dialog-title">
+  <form id="password-form">
+    <div class="modal-head">
+      <h2 id="password-dialog-title" data-i18n="menu.changePassword">Change password</h2>
+      <button id="password-dialog-close" class="modal-close" type="button" data-testid="password-dialog-close-button" aria-label="Close" data-i18n-label="wizard.close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <input id="password-form-username" type="text" autocomplete="username" hidden>
+    <label class="field"><span data-i18n="password.current">Current password</span>
+      <input id="password-current" data-testid="password-current" type="password" autocomplete="current-password" required>
+    </label>
+    <label class="field"><span data-i18n="password.new">New password</span>
+      <input id="password-new" data-testid="password-new" type="password" autocomplete="new-password" minlength="10" required>
+    </label>
+    <label class="field"><span data-i18n="setup.repeat">Repeat it</span>
+      <input id="password-repeat" data-testid="password-repeat" type="password" autocomplete="new-password" required>
+    </label>
+    <p id="password-error" data-testid="password-error" class="form-error" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button id="password-cancel" data-testid="password-cancel-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="dialog.cancel">Cancel</span></button>
+      <button class="primary" type="submit" data-testid="password-save-button"><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg><span data-i18n="password.save">Save password</span></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ask" data-testid="confirm-dialog" class="modal modal-small" aria-labelledby="ask-title" aria-describedby="ask-text">
+  <form method="dialog">
+    <div class="modal-head">
+      <h2 id="ask-title" data-testid="confirm-title"></h2>
+      <button class="modal-close" type="submit" value="cancel" data-testid="confirm-close-button" aria-label="Close" data-i18n-label="wizard.close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <p id="ask-text" data-testid="confirm-text" class="ask-text"></p>
+    <div class="modal-actions">
+      <button id="ask-cancel" data-testid="confirm-cancel-button" type="submit" value="cancel"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="dialog.cancel">Cancel</span></button>
+      <button id="ask-ok" data-testid="confirm-ok-button" class="primary" type="submit" value="ok">OK</button>
+    </div>
+  </form>
+</dialog>
+</div>
+</body>
+</html>

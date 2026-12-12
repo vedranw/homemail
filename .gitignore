@@ -1,0 +1,16 @@
+# Phase instructions, kept local only
+docs-faze/
+
+# Secrets: real credentials live here, never in Git
+.env
+
+# Build output and scratch space
+/bin/
+/homemail
+tmp/
+
+# Windows "downloaded from internet" markers
+*:Zone.Identifier
+
+# Editor settings, each person's own
+.vscode/

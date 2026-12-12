@@ -1,0 +1,221 @@
+# Setting it up
+
+## Requirements
+
+- Docker with Compose
+- Go 1.27 or newer, only to build and run it without Docker
+- A mail account with IMAP and SMTP. Gmail needs 2-Step Verification and an
+  [App password](https://myaccount.google.com/apppasswords); the normal
+  account password does not work over IMAP. The wizard says what other
+  providers need.
+
+## With Docker
+
+Docker builds the program and runs it next to Postgres.
+
+```
+cp .env.example .env                  # then fill in POSTGRES_PASSWORD
+chmod 600 .env                        # .env holds secrets and is never committed
+docker compose --profile app up -d    # builds the image the first time
+docker compose --profile app logs homemail | grep setup_code   # the one-time setup code
+```
+
+Then open `http://localhost:8080` and create your login, see
+[The first user](#the-first-user); the wizard then asks for your first mail
+account. Useful commands:
+
+```
+docker compose --profile app logs -f homemail     # follow the server's log
+docker compose exec homemail /homemail list     # any command, inside the container
+docker compose --profile app up -d --build          # rebuild after pulling changes
+docker compose exec homemail /homemail version  # which version runs
+docker compose --profile app down                   # stop everything (the mail stays in the volume)
+```
+
+The image is built in two stages: a Go image compiles a static binary, and
+the final image holds only that binary on a minimal base without a shell
+(about 35 MB), running as a non-root user. The web interface and the database
+migrations are inside the binary. The server is published on `127.0.0.1`
+only; to reach it from other devices, see below. `HOMEMAIL_PORT` in `.env`
+picks another port than 8080. The database URL is set by
+`docker-compose.yml`, so a `POSTGRES_PASSWORD` with characters such as
+`@ : /` must be URL-encoded there.
+
+## Without Docker, for development
+
+Postgres still runs in Docker; the program runs with Go.
+
+```
+cp .env.example .env     # then fill in the database passwords
+chmod 600 .env           # .env holds secrets and is never committed
+docker compose up -d     # starts only Postgres, on 127.0.0.1:5432
+go run ./cmd/homemail serve
+```
+
+The setup code for the first user is in the server's output.
+
+Use the same password for `POSTGRES_PASSWORD` and inside `DATABASE_URL`.
+Database migrations run automatically; `migrate` runs them by hand. To get a
+binary instead of using `go run`:
+
+```
+go build -o bin/homemail ./cmd/homemail
+bin/homemail list
+```
+
+## The secret key
+
+The passwords of the mail accounts added in the web interface are kept in
+the database encrypted, with a key that is not in the database: a copy of
+the database, from a backup for example, does not give them away.
+
+Nobody has to make the key. The first time the server needs one, it makes
+32 random bytes and keeps them in a file readable only by itself,
+`~/.config/homemail/secret.key`, or `/data/secret.key` in Docker, a volume
+of its own (`keys`). The log says so once:
+
+```
+level=WARN msg="made a new secret key for the passwords of mail accounts; back it up with the database" file=/data/secret.key
+```
+
+**Back up the key with the database.** Without it the accounts added here
+cannot log in; they have to be removed and added again (their mail stays).
+With Docker, the key is in the volume:
+
+```
+docker compose --profile app cp homemail:/data/secret.key ./secret.key.backup
+```
+
+To keep the key yourself instead, in a password manager say, set
+`SECRET_KEY` in `.env` (make one with `openssl rand -base64 32`); it wins
+over the file. Moving to it later means adding the accounts again, since
+their passwords were encrypted with the old key.
+
+## The first user
+
+While the database has no user, the server makes a one-time setup code each
+time it starts and writes it to its log, as the last line of the start:
+
+```
+level=WARN msg="no user yet: open the web interface and create the first one with this setup code (or use: homemail passwd <username>)" setup_code=7KQ2-M9XA-4TRD
+```
+
+The web interface then shows a form for it: enter the code with the
+username and password you want to log in with (at least 10 characters).
+This first user is the admin, and the account in `.env`, if there is one,
+is theirs.
+Case, spaces and dashes in the code do not matter. You are logged in at
+once, and the code no longer works; a restart makes no new one, as there is
+a user now. The code lives only in the server's memory, so a restart before
+the first user is created replaces it. Wrong codes are counted like failed
+logins.
+
+Reading the log needs the same access as running the server, so whoever has
+the code may create the first user. Still, create it before you open the
+server to other devices.
+
+Instead of the browser, `homemail passwd <username>` makes the user in the
+terminal. It is also how a forgotten password is set anew:
+
+```
+docker compose exec homemail /homemail passwd john
+```
+
+## More users
+
+Each user has mail of their own: an account belongs to the user who added
+it, and nobody else sees it, its mail, its search results or its
+notifications. The admin adds users under Users in the user menu. Each new
+user gets a temporary password, shown once, to pass on; at the first login
+with it they choose their own, and then add their accounts in the wizard.
+New password on the same page makes another temporary one for a user who
+forgot theirs, and ends their logins. Remove deletes a user with their
+accounts and the mail stored of them; nothing changes on the mail servers.
+
+Everyone changes their own password under Change password in the user
+menu, which ends their logins on other devices. `homemail users` lists
+the users, and `homemail accounts` whose each account is.
+
+## Reaching it from your phone
+
+The server speaks plain HTTP and listens on this machine only. To use it
+from a phone or another computer, put something in front of it that speaks
+HTTPS, and tell the server the address it is reached at with `PUBLIC_URL`:
+requests to that name are let in, and the login cookie is then sent over
+HTTPS only.
+
+**Tailscale** (nothing open to the internet: only your own devices, in your
+tailnet, reach it). With Tailscale on this machine and on the phone:
+
+```
+tailscale serve --bg 8080
+```
+
+It serves `https://<machine>.<tailnet>.ts.net` with a certificate and passes
+the requests on to port 8080. In `.env`:
+
+```
+PUBLIC_URL=https://laptop.tail1234.ts.net
+TRUSTED_PROXIES=127.0.0.1
+```
+
+**A domain and Caddy**, which gets a certificate by itself. A Caddyfile:
+
+```
+mail.example.com {
+	reverse_proxy 127.0.0.1:8080
+}
+```
+
+with `PUBLIC_URL=https://mail.example.com` and `TRUSTED_PROXIES=127.0.0.1`.
+Other proxies must pass the `Host` header on as it came (nginx:
+`proxy_set_header Host $host;`) and the client's address in
+`X-Forwarded-For`.
+
+`TRUSTED_PROXIES` says whose `X-Forwarded-For` to believe, so that failed
+logins are counted by the real client's address and not all by the proxy's.
+Name only the proxy: anyone else's header is ignored, or a client could pick
+its own address. With the server in Docker, the proxy's requests come from
+the Docker network, such as `172.16.0.0/12`.
+
+Then the interface can be [installed as an app](web-interface.md#installing-it-as-an-app),
+and [notifications of new mail](web-interface.md#notifications-of-new-mail)
+turned on: browsers allow them only over HTTPS or on `localhost`.
+
+## Configuration
+
+Settings come from environment variables; a `.env` file in the working
+directory is read first, and real environment variables win over it.
+Passwords are never printed: the configuration masks them when shown.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DATABASE_URL` | | Postgres connection string (required) |
+| `SECRET_KEY` | | Encrypts the passwords of added accounts: 32 random bytes in base64, from `openssl rand -base64 32`. Optional: without it the server makes a key and keeps it in `SECRET_KEY_FILE`, see [The secret key](#the-secret-key) |
+| `SECRET_KEY_FILE` | `~/.config/homemail/secret.key`; `/data/secret.key` in Docker | Where the server keeps the key it makes when `SECRET_KEY` is not set |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | | Used by `docker-compose.yml` to create the database |
+| `HTTP_ADDR` | `127.0.0.1:8080` | Address `serve` listens on |
+| `PUBLIC_URL` | | Comma-separated addresses the interface is reached at through a reverse proxy or Tailscale, such as `https://mail.example.com`; their names are let in, and over https the login cookie is Secure. The first https one also goes to the push services with every notification, as the contact they ask for |
+| `TRUSTED_PROXIES` | | Comma-separated IP addresses or networks of reverse proxies whose `X-Forwarded-For` is believed, such as `127.0.0.1` |
+| `SYNC_INITIAL_LIMIT` | `50` | How many of the newest messages the first sync of a mailbox downloads; older ones come on demand |
+| `SYNC_INTERVAL` | `5m` | How often `serve` syncs on its own, as a Go duration (`90s`, `5m`, `1h`); `0` turns it off; at least `30s` |
+| `SYNC_MAILBOXES` | all | Comma-separated mailboxes to sync besides INBOX, as the server names them, e.g. `[Gmail]/Sent Mail, [Gmail]/Trash`; only for the `.env` account |
+| `WEB_DIR` | | Read the web interface from this folder instead of the built-in copy (development) |
+| `TEST_DATABASE_URL` | | Database for the integration tests, see [Development](development.md) |
+
+An account can also be set up in `.env` instead of the wizard; all three
+`IMAP_` settings come together or not at all.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `IMAP_HOST` | | IMAP server, e.g. `imap.gmail.com` |
+| `IMAP_PORT` | `993` | IMAP port |
+| `IMAP_USERNAME` | | The login, usually the e-mail address |
+| `IMAP_PASSWORD` | | Its password or app password |
+| `IMAP_TLS` | `true` | Encrypt the connection; `false` is for local test servers only |
+| `SMTP_HOST` | `smtp.gmail.com` | SMTP server |
+| `SMTP_PORT` | `465` | SMTP port |
+| `SMTP_USERNAME` | `IMAP_USERNAME` | SMTP login, also the sender address |
+| `SMTP_PASSWORD` | `IMAP_PASSWORD` | SMTP password |
+| `SMTP_TLS` | `true` | Encrypt the connection from the start (port 465) |
+| `SMTP_STARTTLS` | `false` | With `SMTP_TLS=false`: start plain and switch to TLS before logging in (port 587). Without either the connection is plain text, for local test servers only |

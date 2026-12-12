@@ -1,0 +1,34 @@
+{
+  "MessageID": "third@example.com",
+  "Date": "2026-10-23T08:00:00Z",
+  "From": [
+    {
+      "Name": "Mailing List",
+      "Email": "list@example.com"
+    }
+  ],
+  "ReplyTo": [
+    {
+      "Name": "Jane Smith",
+      "Email": "jane@example.org"
+    }
+  ],
+  "To": [
+    {
+      "Name": "",
+      "Email": "recipient@example.com"
+    }
+  ],
+  "Cc": [],
+  "Subject": "Re: Planning",
+  "InReplyTo": "second@example.com",
+  "References": [
+    "first@example.com",
+    "second@example.com"
+  ],
+  "TextBody": "Sounds good.\r\n",
+  "HTMLBody": "",
+  "Attachments": null,
+  "ReceiptTo": "",
+  "Receipt": null
+}

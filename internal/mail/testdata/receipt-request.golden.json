@@ -1,0 +1,26 @@
+{
+  "MessageID": "lunch-1@example.com",
+  "Date": "2026-12-06T12:00:00+01:00",
+  "From": [
+    {
+      "Name": "Jane Smith",
+      "Email": "jane@example.com"
+    }
+  ],
+  "ReplyTo": [],
+  "To": [
+    {
+      "Name": "John Doe",
+      "Email": "john@example.org"
+    }
+  ],
+  "Cc": [],
+  "Subject": "Lunch tomorrow?",
+  "InReplyTo": "",
+  "References": null,
+  "TextBody": "Are you free for lunch tomorrow?\r\n",
+  "HTMLBody": "",
+  "Attachments": null,
+  "ReceiptTo": "jane@example.com",
+  "Receipt": null
+}

@@ -1,0 +1,26 @@
+{
+  "MessageID": "qp-1@example.com",
+  "Date": "2026-10-23T12:00:00Z",
+  "From": [
+    {
+      "Name": "",
+      "Email": "test@example.com"
+    }
+  ],
+  "ReplyTo": [],
+  "To": [
+    {
+      "Name": "",
+      "Email": "recipient@example.com"
+    }
+  ],
+  "Cc": [],
+  "Subject": "Quoted-printable",
+  "InReplyTo": "",
+  "References": null,
+  "TextBody": "Congratulations! What about the café's crème brûlée? This is a long line that breaks at the end.\r\n",
+  "HTMLBody": "",
+  "Attachments": null,
+  "ReceiptTo": "",
+  "Receipt": null
+}

@@ -1,0 +1,2153 @@
+/* Colours. Each one is light-dark(light value, dark value); color-scheme
+   decides which of the two applies. By default it follows the system
+   setting; the Theme menu sets data-theme on <html> to force one.
+
+   Light is cream, warm gray and blue; dark is navy, slate and sky blue.
+   The surfaces step from the frame around everything to the mail itself,
+   so the parts of the page stand apart without lines everywhere. */
+:root {
+  color-scheme: light dark;
+  --frame: light-dark(#f0ece1, #0f172a); /* the header and the mailboxes */
+  --list: light-dark(#f6f3ec, #162033); /* the message list */
+  --bg: light-dark(#faf8f5, #1e293b); /* the open message */
+  --card: light-dark(#ffffff, #0f172a); /* the mail's text, fields, buttons */
+  --fg: light-dark(#1c1917, #e2e8f0);
+  --muted: light-dark(#6b645e, #94a3b8);
+  --line: light-dark(#e2dccd, #334155);
+  --accent: light-dark(#2563eb, #38bdf8);
+  --accent-hover: light-dark(#1d4ed8, #7dd3fc); /* a primary button under the mouse */
+  --on-accent: light-dark(#ffffff, #0f172a); /* text on an accent background */
+  --hover: light-dark(#e9e4d7, #1f2b42);
+  --open: light-dark(#e3eafb, #17324d); /* the selected mailbox and message */
+  --star: light-dark(#c27803, #fbbf24);
+  --sent: light-dark(#15803d, #4ade80); /* the arrow of mail you sent */
+  /* The kinds of mail on the start page's chart. Adjacent pairs stay apart
+     for colour-blind eyes in both themes; the dark steps are their own, not
+     the light ones flipped. */
+  --kind-person: light-dark(#2a78d6, #3987e5);
+  --kind-newsletter: light-dark(#eb6834, #d95926);
+  --kind-automated: light-dark(#1baf7a, #199e70);
+  --kind-spam: light-dark(#eda100, #c98500);
+  --meter: light-dark(#bdb4a3, #64748b); /* bars in the lists of senders */
+  --mark: light-dark(#fde68a, #854d0e); /* the words a search found */
+  --error-bg: light-dark(#fbe9e4, #3b1a22);
+  --error-fg: light-dark(#8a1c11, #fda4af);
+  --danger: light-dark(#b42318, #f87171); /* the button that deletes for good */
+  --danger-hover: light-dark(#912018, #fca5a5);
+  --on-danger: light-dark(#ffffff, #0f172a);
+  --notice-bg: light-dark(#e5f1e6, #10302a);
+  --notice-fg: light-dark(#1b5e33, #86efac);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.4;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* The hidden attribute must win over the display values set below. */
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+/* The page is exactly one screen high; the list and the message scroll on
+   their own. */
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--frame);
+  color: var(--fg);
+  /* As an installed app on a phone with a notch, the page reaches the edges
+     of the screen (viewport-fit=cover in index.html); this keeps the content
+     out from under the notch and the home bar. Elsewhere it is 0. */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
+/* Keyboard focus, in the accent colour. The mouse does not show it. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Buttons, menus and links that look like buttons. */
+button,
+select,
+a.button {
+  font: inherit;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.3rem 0.7rem;
+  cursor: pointer;
+}
+
+button:hover,
+select:hover,
+a.button:hover {
+  border-color: var(--accent);
+}
+
+/* While a change is on its way to the server, or older mail comes. */
+button:disabled,
+select:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+/* The main action of a view: New message, Send, Log in. */
+button.primary,
+a.button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+button.primary:hover,
+a.button.primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+/* The button that does what cannot be undone: delete forever, empty. */
+button.danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-danger);
+}
+
+button.danger:hover {
+  background: var(--danger-hover);
+  border-color: var(--danger-hover);
+}
+
+input,
+textarea {
+  font: inherit;
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.45rem 0.55rem;
+}
+
+input:focus-visible,
+textarea:focus-visible {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.center {
+  text-align: center;
+  padding: 2rem 1rem;
+}
+
+/* The icons of index.html's sprite. The sprite itself takes no room; each
+   icon is drawn in lines of the text's colour, about as big as a letter,
+   and sits on the line like one. */
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.22em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A filled icon: the star of a starred message. */
+.icon.filled {
+  fill: currentColor;
+}
+
+/* An icon before the word of a button. */
+button > .icon,
+a.button > .icon {
+  margin-inline-end: 0.4em;
+}
+
+/* A list (select) cannot hold an icon, so it is laid on top, on the left,
+   and the list makes room for it. Clicks go through it to the list. */
+.select-icon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.select-icon > .icon {
+  position: absolute;
+  left: 0.6rem;
+  pointer-events: none;
+}
+
+.select-icon select {
+  padding-left: 2rem;
+}
+
+/* The mail client, once logged in: header, notices and the panes. */
+.app {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The login form, a card in the middle of the page. */
+.login {
+  margin: auto;
+  width: min(22rem, calc(100% - 2rem));
+}
+
+.login fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+
+.login h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.4rem;
+}
+
+.login label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--muted);
+}
+
+/* Fields on the white card: a shade off it, so they show. */
+.login input {
+  background: var(--bg);
+}
+
+.login button {
+  padding: 0.45rem;
+}
+
+.login-error {
+  margin: 0;
+  color: var(--error-fg);
+}
+
+.login-hint {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* The header: the name, the new mail, and on the right the buttons. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+  padding: 0.8rem 1.25rem;
+  background: var(--frame);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.brand a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* "Dashboard" after the name: lighter, so the name stands out. */
+.brand-sub {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.brand-icon {
+  width: 1.5em;
+  height: 1.5em;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.new-count {
+  margin: 0;
+  color: var(--muted);
+}
+
+.new-count strong {
+  color: var(--accent);
+}
+
+/* The search box grows into the free space of the header, with Sync mail
+   beside it. */
+.search-row {
+  display: flex;
+  flex: 1 1 14rem;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 34.5rem;
+}
+
+.search {
+  position: relative;
+  flex: 1;
+  margin: 0;
+}
+
+/* Sync mail in the header: a round button with the arrows alone. */
+.bar-sync {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 0.45rem;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
+.bar-sync:hover {
+  color: var(--accent);
+}
+
+.bar-sync > .icon {
+  margin: 0;
+}
+
+/* The magnifier inside the search box, on the left. */
+.search > .icon {
+  position: absolute;
+  top: 50%;
+  left: 0.8rem;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search input {
+  width: 100%;
+  padding: 0.4rem 0.9rem 0.4rem 2.2rem;
+  border-radius: 999px;
+  background: var(--card);
+}
+
+/* The words a search found, in a result's subject and text. */
+mark {
+  padding: 0 0.1em;
+  border-radius: 3px;
+  background: var(--mark);
+  color: inherit;
+}
+
+/* Under a search result: where it is, and a piece of its text, two lines
+   at most. */
+.snippet {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.85rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.where {
+  padding: 0 0.45rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.bar-end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.user-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.3rem 0.85rem;
+}
+
+.user-button > .icon {
+  margin: 0;
+}
+
+/* The small arrow that says a menu opens. */
+.user-button > .icon:last-child {
+  width: 0.9em;
+  height: 0.9em;
+  color: var(--muted);
+}
+
+/* The button of the open menu keeps the accent line. */
+body:has(#user-menu:popover-open) .user-button {
+  border-color: var(--accent);
+}
+
+/* The user menu. The browser puts a popover in the middle of the screen;
+   inset: auto undoes that, and app.js sets top and right below the
+   button. */
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  min-width: 15rem;
+  padding: 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: none;
+  background: none;
+  text-align: left;
+}
+
+a.menu-item {
+  color: inherit;
+  text-decoration: none;
+}
+
+.menu-item:hover {
+  background: var(--hover);
+}
+
+/* At the bottom of the menu, small: the version of the server. */
+.menu-version {
+  margin: 0.3rem 0 0;
+  padding: 0.45rem 0.6rem 0.15rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.menu-item > .icon {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The theme as three joined buttons. They are radio buttons underneath, so
+   the keyboard and screen readers treat them as one choice; the round
+   inputs themselves are hidden and the labels drawn instead. */
+.theme-choice {
+  display: flex;
+  flex-wrap: wrap; /* the legend on a line of its own, the choices below */
+  gap: 0.25rem;
+  margin: 0 0 0.4rem;
+  padding: 0.2rem 0.4rem 0.6rem;
+  border: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.theme-choice legend {
+  float: left; /* puts it in the box like any other element */
+  width: 100%;
+  padding: 0.2rem 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.theme-choice label,
+.period label {
+  flex: 1;
+  padding: 0.3rem 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.theme-choice input,
+.period input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.theme-choice label:has(input:checked),
+.period label:has(input:checked) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--open);
+}
+
+/* The languages: a flag and the code, side by side. */
+.language-choice label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+}
+
+/* A flag keeps its own colours; a thin line keeps the white of the French
+   one apart from a white menu. */
+.flag {
+  flex-shrink: 0;
+  width: 1.35em;
+  height: 0.9em;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.theme-choice label:has(input:focus-visible),
+.period label:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Confirmations and errors, bottom right, over the page: showing and
+   hiding them moves nothing. The newest is at the bottom. */
+.toasts {
+  position: fixed;
+  right: 1rem;
+  bottom: 2.5rem; /* above the sync status line */
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(33rem, calc(100vw - 2rem));
+  pointer-events: none; /* the gaps between them let clicks through */
+}
+
+.toast {
+  position: relative;
+  /* Room for the × on both sides, so that the text sits in the middle. */
+  padding: 1rem 2.75rem 1.2rem;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: center;
+  background: var(--notice-bg);
+  color: var(--notice-fg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.22);
+  font-size: 1.35rem;
+  font-weight: 500;
+  line-height: 1.35;
+  pointer-events: auto;
+  animation: toast-in 0.18s ease-out;
+}
+
+.toast.error {
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
+.toast-text {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.toast-close {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.25rem;
+  border: none;
+  background: none;
+  color: inherit;
+  line-height: 0;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.toast-close:hover,
+.toast-close:focus-visible {
+  opacity: 1;
+}
+
+/* The time left: a bar along the bottom that runs out. Its animationend
+   closes the message; hovering pauses it. */
+.toast-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 4px;
+  background: currentColor;
+  opacity: 0.45;
+  transform-origin: left;
+  animation: toast-time linear forwards;
+}
+
+.toast:hover .toast-bar {
+  animation-play-state: paused;
+}
+
+@keyframes toast-time {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(0.5rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+#toggle-star.starred {
+  color: var(--star);
+}
+
+a.button {
+  text-decoration: none;
+}
+
+/* The forms for a new message and for an answer. */
+.compose fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.compose label {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: center;
+  color: var(--muted);
+}
+
+.compose input,
+.compose textarea {
+  width: 100%;
+}
+
+.compose textarea {
+  resize: vertical;
+  min-height: 8rem;
+}
+
+.compose .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+/* "Ask for a read receipt": a checkbox among the buttons, not a field row. */
+.compose label.receipt-option {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.compose .receipt-option input {
+  width: auto;
+  margin: 0;
+}
+
+/* The answer form sits between the headers and the mail. */
+#reply {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+#reply p {
+  margin: 0;
+}
+
+/* Three columns: the mailboxes, the list and the open message, each on its
+   own surface. */
+main {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 15rem minmax(18rem, 26rem) 1fr; /* 15rem: "Boîte de réception" and most addresses fit */
+}
+
+.nav {
+  overflow-y: auto;
+  background: var(--frame);
+  border-right: 1px solid var(--line);
+  padding: 0.5rem 0;
+}
+
+.nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* With more than one account, each account's name above its mailboxes,
+   with a line between the accounts. A click folds its mailboxes away. */
+.nav-heading {
+  margin: 0.2rem 0 0.1rem;
+}
+
+.nav-heading:not(:first-child) {
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+
+.nav-account {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: calc(100% - 1rem);
+  margin: 0 0.5rem;
+  padding: 0.4rem 0.5rem 0.4rem 0.35rem;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.nav-account:hover {
+  background: var(--hover);
+}
+
+.nav-account:focus-visible {
+  outline-offset: -2px;
+}
+
+.nav-fold {
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+
+/* An account's name dragged to another place: it and its mailboxes fade,
+   and a line shows where it would go. While dragging, nothing is selected
+   and the pointer says so. */
+#mailbox-nav .dragged {
+  opacity: 0.45;
+}
+
+#mailbox-nav .drop-before,
+#mailbox-nav .drop-after {
+  position: relative;
+}
+
+#mailbox-nav .drop-before::before,
+#mailbox-nav .drop-after::after {
+  content: "";
+  position: absolute;
+  right: 0.5rem;
+  left: 0.5rem;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+#mailbox-nav .drop-before::before {
+  top: -2px;
+}
+
+#mailbox-nav .drop-after::after {
+  bottom: -2px;
+}
+
+body.dragging-account,
+body.dragging-account * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+.nav-account[aria-expanded="false"] .nav-fold {
+  transform: rotate(-90deg);
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.1rem 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-item:hover {
+  background: var(--hover);
+}
+
+/* The selected mailbox and the open message: a tinted background and a
+   thin line in the accent colour. The line is an inset shadow, not a
+   border, so selecting does not move anything by a pixel. */
+.nav-item.active,
+.item.open a {
+  background: var(--open);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.nav-item.active {
+  font-weight: 600;
+}
+
+/* Inside the scrolling panes an outline around the outside would be cut
+   off; draw it inside. */
+.nav-item:focus-visible,
+.item a:focus-visible {
+  outline-offset: -2px;
+}
+
+.nav-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A mailbox's icon: quiet, and in the accent colour when it is shown. */
+.nav-item > .icon {
+  color: var(--muted);
+}
+
+.nav-item.active > .icon {
+  color: var(--accent);
+}
+
+/* Unread messages in a mailbox. */
+.count {
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.list-pane {
+  overflow-y: auto;
+  background: var(--list);
+  border-right: 1px solid var(--line);
+}
+
+/* The name of the shown mailbox, on top of the list while it scrolls. */
+.list-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem;
+  background: var(--list);
+  border-bottom: 1px solid var(--line);
+}
+
+.list-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+/* The shown mailbox's icon before its name. */
+.list-head h2 > .icon {
+  margin-inline-end: 0.45em;
+  color: var(--accent);
+}
+
+.list-head span {
+  font-size: 0.85rem;
+}
+
+/* Where a search looks: two joined buttons, the chosen one tinted. */
+.search-scope {
+  display: inline-flex;
+}
+
+.search-scope button {
+  padding: 0.1rem 0.6rem;
+  font-size: 0.85rem;
+  border-radius: 0;
+}
+
+.search-scope button:first-child {
+  border-radius: 999px 0 0 999px;
+}
+
+.search-scope button:last-child {
+  margin-left: -1px;
+  border-radius: 0 999px 999px 0;
+}
+
+.search-scope button[aria-pressed="true"] {
+  position: relative; /* its accent border over the neighbour's */
+  border-color: var(--accent);
+  background: var(--open);
+  color: var(--accent);
+}
+
+/* Under the sender of an open message: all the mail from that address. */
+.from-search {
+  margin-left: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.from-search:hover {
+  text-decoration: underline;
+}
+
+.from-search > .icon {
+  width: 1em;
+  height: 1em;
+  margin-inline-end: 0.25em;
+}
+
+/* Empty Trash, Empty Spam: small, at the right end of the list's head. */
+.empty-mailbox {
+  margin-left: auto;
+  padding: 0.15rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.reader {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg);
+}
+
+.messages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.item a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.5rem;
+  padding: 0.6rem 1rem;
+  color: inherit;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+
+.item a:hover {
+  background: var(--hover);
+}
+
+.from,
+.subject {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.date {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.subject {
+  grid-column: 1 / -1;
+  color: var(--muted);
+}
+
+.unread .from,
+.unread .subject {
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.star {
+  color: var(--star);
+}
+
+/* The star and the paper clip in a line of the list: a little smaller than
+   the text, so the line keeps its height. */
+.star > .icon,
+.clip > .icon {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.15em;
+}
+
+/* The arrow in front of a listed message: received or sent. */
+.dir {
+  display: inline-block;
+  width: 1.1em;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.dir.out {
+  color: var(--sent);
+}
+
+/* ✓✓ after mail you sent that a read receipt came back for. */
+.read-mark {
+  margin-left: 0.35em;
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: -0.15em;
+  color: var(--sent);
+}
+
+.more {
+  display: block;
+  margin: 1rem auto;
+  padding: 0.4rem 1rem;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 0.75rem;
+  padding: 1rem;
+  min-height: 0;
+}
+
+.subject-line {
+  margin: 0;
+  font-size: 1.3rem;
+  overflow-wrap: anywhere;
+}
+
+.headers {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.75rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.headers dt {
+  color: var(--muted);
+}
+
+.headers dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.attachments li {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card);
+}
+
+.attachments a {
+  color: var(--accent);
+}
+
+/* Files about to be sent: the same chips, each with a button that takes
+   it away. */
+.files li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.files .remove-file {
+  padding: 0 0.45rem;
+  line-height: 1.4;
+}
+
+/* A form a file is being dragged over. */
+.compose.dropping {
+  outline: 2px dashed var(--accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+.images-bar {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 0.9rem;
+}
+
+/* How many tracking pixels the mail has; they stay out even with the
+   images shown. On a line of its own under the button. */
+.trackers {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--muted);
+}
+
+.trackers[hidden] {
+  display: none;
+}
+
+.receipt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.receipt-bar[hidden] {
+  display: none;
+}
+
+.receipt-bar > span {
+  flex: 1 1 100%; /* the sentence above, the two buttons side by side */
+}
+
+/* The mail itself, on a card of its own below the headers. Mails written
+   in HTML are designed for a white page, so theirs is white also in dark
+   mode. */
+.html-body {
+  flex: 1;
+  width: 100%;
+  min-height: 60vh;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.text-body {
+  margin: 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  font: inherit;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Lines quoted with ">", the markers taken off: a bar per level. */
+.text-quote {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+
+/* The "•••" that unfolds the old message under a reply. */
+.quote-toggle {
+  display: block;
+  margin: 1rem 0 0.75rem;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--hover);
+  color: var(--muted);
+  font: 0.75rem/1.3 sans-serif;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+
+.quote-toggle:hover {
+  color: var(--fg);
+}
+
+.old-message {
+  color: var(--muted);
+}
+
+.back {
+  display: none;
+}
+
+/* A page (the start page, the accounts) takes the place of the list and
+   the open message. */
+body.on-page .list-pane,
+body.on-page .reader {
+  display: none;
+}
+
+.page {
+  grid-column: 2 / -1;
+  overflow-y: auto;
+  padding: 2rem clamp(1rem, 4vw, 3rem);
+  background: var(--bg);
+}
+
+.home-greeting {
+  margin: 0 0 0.4rem;
+  font-size: 1.8rem;
+}
+
+.home-news {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin: 0 0 2rem;
+  font-size: 1.15rem;
+  color: var(--muted);
+}
+
+.home-news strong {
+  color: var(--accent);
+}
+
+.home-news .button {
+  font-size: 1rem;
+}
+
+/* Sync mail and what it brought, kept together when the line wraps. */
+.home-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.home-sync-status {
+  font-size: 0.95rem;
+}
+
+/* One card per mailbox, as many in a row as fit. */
+.home-mailboxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* An account's name over its mailboxes, across the whole row. */
+.home-account {
+  grid-column: 1 / -1;
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.home-account:first-child {
+  margin-top: 0;
+}
+
+.home-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  height: 100%;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-card:hover {
+  border-color: var(--accent);
+}
+
+.home-card-name {
+  font-weight: 600;
+}
+
+.home-card-name > .icon {
+  margin-inline-end: 0.45em;
+  color: var(--accent);
+}
+
+.home-card strong {
+  color: var(--accent);
+}
+
+.home-section {
+  margin: 0 0 0.75rem;
+  font-size: 1.2rem;
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The dashboard: tiles, the chart by day and three lists. */
+.dash {
+  display: grid;
+  gap: 1rem;
+  margin: 0 0 2.5rem;
+}
+
+.dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.dash-head h3 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.period {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.period label {
+  flex: none;
+  padding: 0.25rem 0.8rem;
+  background: var(--card);
+  white-space: nowrap;
+}
+
+.dash-head [role="status"] {
+  font-size: 0.85rem;
+}
+
+/* While a count runs, the numbers are too low: they are drawn faded. */
+.dash.counting .tile-value,
+.dash.counting .dash-plot,
+.dash.counting .dash-bars,
+.dash.counting .dash-news {
+  opacity: 0.45;
+}
+
+.dash-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tile,
+.dash-card {
+  min-width: 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.tile-label,
+.tile-sub {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.tile-value {
+  font-size: 1.7rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  border-radius: 3px;
+  vertical-align: -0.05rem;
+}
+
+.k-person {
+  background: var(--kind-person);
+}
+
+.k-newsletter {
+  background: var(--kind-newsletter);
+}
+
+.k-automated {
+  background: var(--kind-automated);
+}
+
+.k-spam {
+  background: var(--kind-spam);
+}
+
+.dash-card h4 {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+}
+
+.dash-card h4 .muted {
+  font-weight: normal;
+  font-size: 0.85rem;
+}
+
+.dash-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.dash-plot {
+  position: relative; /* the tooltip is placed inside it */
+}
+
+/* One column per day, all the same width. */
+.dash-chart,
+.dash-axis {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.dash-chart.many,
+.dash-chart.many + .dash-axis {
+  gap: 2px;
+}
+
+.dash-chart {
+  height: 10rem;
+  border-bottom: 1px solid var(--line);
+}
+
+/* A day: its parts stacked from the bottom, 2px apart. Heights are set by
+   app.js, as a share of the busiest day. */
+.day {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  border-radius: 4px 4px 0 0;
+  outline-offset: 2px;
+}
+
+.day:hover,
+.day:focus-visible {
+  background: var(--hover);
+}
+
+/* At most 2.5rem wide, so a week does not turn into blocks. */
+.day i {
+  display: block;
+  flex: none;
+  width: min(100%, 2.5rem);
+  align-self: center;
+}
+
+.day i:last-child {
+  border-radius: 4px 4px 0 0; /* the top of the column is rounded */
+}
+
+.dash-empty {
+  align-self: center;
+  margin: 0;
+  text-align: center;
+}
+
+.dash-axis {
+  margin-top: 0.3rem;
+  white-space: nowrap; /* a Monday's date may be wider than its column */
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.dash-tip {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.tip-row b {
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-lists {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+}
+
+.dash-bars,
+.dash-news {
+  display: grid;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.dash-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.2rem 0.75rem;
+}
+
+.domain,
+.news-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dash-bars .bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--meter);
+}
+
+.dash-bars.spam .bar {
+  background: var(--kind-spam);
+}
+
+.dash-news li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.75rem;
+  align-items: baseline;
+}
+
+.news-name {
+  font-weight: 600;
+}
+
+.news-meta {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.news-unsub {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 0.85rem;
+}
+
+/* The account a shown list belongs to, after the mailbox's name. */
+.list-account {
+  margin-left: 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: normal;
+}
+
+/* The accounts page: a card per account, and the form that adds one. */
+.account-list {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 44rem;
+  margin: 1rem 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.account-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.account-info {
+  display: grid;
+  flex: 1;
+  gap: 0.1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The arrows that move an account up and down, one above the other. */
+.account-order {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.account-order button {
+  display: inline-flex;
+  padding: 0.25rem;
+}
+
+.account-order button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.account-order-hint {
+  max-width: 44rem;
+  margin: -1.25rem 0 1.5rem;
+  font-size: 0.85rem;
+}
+
+.account-info .muted {
+  font-size: 0.85rem;
+}
+
+.tag {
+  flex: none;
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* The dialogs over the page: the wizard that adds an account, and ask()'s
+   questions. One frame for all, a title with × on top and the buttons at
+   the bottom right; only what is between them differs. */
+.modal {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--fg);
+}
+
+.modal-small {
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+.modal::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+.modal > form {
+  display: grid;
+  gap: 1rem;
+  padding: 1.2rem 1.4rem 1.4rem;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 1.3rem;
+}
+
+.modal-close {
+  display: inline-flex;
+  padding: 0.35rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
+
+.modal-close:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.modal-close > .icon {
+  margin: 0;
+}
+
+.modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.ask-text {
+  margin: 0;
+  line-height: 1.5;
+  white-space: pre-line; /* a text may have paragraphs */
+}
+
+/* Address · Password · Check · Done, the current one in the accent. */
+.wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.wizard-steps li.current {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.wizard-steps li.done::before {
+  content: "✓ ";
+}
+
+.wz-step {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.wizard label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.wizard input,
+.wizard select {
+  width: 100%;
+  color: var(--fg);
+  font-size: 1rem;
+}
+
+.wizard .hint {
+  margin: -0.4rem 0 0;
+  font-size: 0.85rem;
+}
+
+/* What the provider needs: its name, the steps, a link to its page. */
+.wz-provider {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding: 0.8rem 1rem;
+  border-radius: 8px;
+  background: var(--open);
+}
+
+.wz-provider h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.wz-provider ol {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.wz-provider p {
+  margin: 0;
+}
+
+/* A line per server: a mark, its name, and what to do if it failed. */
+.wz-checks {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wz-checks li {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr;
+  align-items: start;
+}
+
+.wz-mark {
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.wz-checks li.ok .wz-mark {
+  color: var(--sent);
+}
+
+.wz-checks li.failed .wz-mark {
+  color: var(--error-fg);
+}
+
+.wz-checks li.checking .wz-mark {
+  color: var(--muted);
+}
+
+.wz-advice {
+  display: grid;
+  gap: 0.2rem;
+  margin: 0.3rem 0 0;
+}
+
+.wz-advice small {
+  overflow-wrap: anywhere;
+}
+
+.wz-done {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+/* The card on the start page that opens the wizard. */
+.home-add {
+  justify-content: center;
+  border-style: dashed;
+  color: var(--accent);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.acc-advanced summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* Server and port side by side. */
+.acc-servers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+  gap: 0.6rem 0.75rem;
+  margin-top: 0.7rem;
+}
+
+.form-error {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--error-bg);
+  color: var(--error-fg);
+}
+
+/* The line at the bottom: when the mail was last synced. Small and quiet,
+   in the middle; the icon says at a glance whether all is well. */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 1.6rem;
+  padding: 0.15rem 1.25rem;
+  border-top: 1px solid var(--line);
+  background: var(--frame);
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.status-bar:empty {
+  display: none;
+}
+
+.status-bar.ok > .icon {
+  color: var(--sent);
+}
+
+.status-bar.failed {
+  color: var(--error-fg);
+}
+
+.status-bar.running > .icon,
+.sync-button.running .icon {
+  animation: spin 1.2s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* For those who asked their system for less movement: no spinning. */
+@media (prefers-reduced-motion: reduce) {
+  .status-bar.running > .icon,
+  .sync-button.running .icon {
+    animation: none;
+  }
+}
+
+/* Narrow screens (phones): one pane at a time. body.reading is set while a
+   message is open. */
+@media (max-width: 800px) {
+  main {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr); /* the row of mailboxes, then the list */
+  }
+
+  body.reading main {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  /* The header gets tighter; the new mail goes to a line of its own. */
+  .bar {
+    padding: 0.6rem 1rem;
+  }
+
+  .brand {
+    font-size: 1.25rem;
+  }
+
+  .new-count {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  /* The search box gets a line of its own, under the name and the menu. */
+  .search-row {
+    order: 4;
+    flex-basis: 100%;
+    max-width: none;
+  }
+
+  /* The mailboxes become a row of chips that scrolls sideways. */
+  .nav {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    padding: 0.35rem 0.25rem;
+  }
+
+  .nav ul {
+    display: flex;
+  }
+
+  .nav-item {
+    margin: 0 0.15rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+  }
+
+  body.reading .nav {
+    display: none;
+  }
+
+  .list-pane {
+    border-right: none;
+  }
+
+  body.reading .list-pane,
+  body:not(.reading) .reader {
+    display: none;
+  }
+
+  .back {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+  }
+
+  .page {
+    grid-column: 1 / -1;
+    padding: 1.25rem 1rem;
+  }
+
+  /* In the row of chips an account's name comes before them, with a line
+     before every account but the first. */
+  .nav-heading,
+  .nav-heading:not(:first-child) {
+    align-self: center;
+    margin: 0 0.15rem;
+    padding: 0;
+    border-top: none;
+  }
+
+  .nav-heading:not(:first-child) {
+    margin-left: 0.4rem;
+    padding-left: 0.4rem;
+    border-left: 1px solid var(--line);
+  }
+
+  .nav-account {
+    width: auto;
+    margin: 0;
+    padding: 0.35rem 0.6rem;
+    border-radius: 999px;
+  }
+}
+
+/* --- Users and passwords --------------------------------------------------- */
+
+/* The fields of the dialog that changes one's password, as in the wizard. */
+.modal label.field {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.modal label.field input {
+  width: 100%;
+  color: var(--fg);
+  font-size: 1rem;
+}
+
+/* A button that reads as a link: Log out under the form for a new password. */
+.login .link-button {
+  align-self: center;
+  padding: 0.2rem 0.5rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+  text-decoration: underline;
+}
+
+/* A user on the Users page: the name with its tags, and what can be done. */
+.user-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* A temporary password, shown once: large, and easy to copy or read out. */
+.user-password {
+  display: grid;
+  gap: 0.5rem;
+  max-width: 44rem;
+  margin: 1rem 0 0;
+  padding: 1rem 1.2rem;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.user-password p {
+  margin: 0;
+}
+
+.user-password-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.user-password code {
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  user-select: all;
+}
+
+.user-password .muted {
+  font-size: 0.85rem;
+}
+
+.add-user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  max-width: 44rem;
+}
+
+.add-user label {
+  display: grid;
+  flex: 1 1 14rem;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.add-user input {
+  color: var(--fg);
+  font-size: 1rem;
+}

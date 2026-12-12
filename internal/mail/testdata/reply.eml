@@ -1,0 +1,10 @@
+From: Mailing List <list@example.com>
+Reply-To: Jane Smith <jane@example.org>
+To: recipient@example.com
+Subject: Re: Planning
+Date: Fri, 23 Oct 2026 08:00:00 +0000
+Message-ID: <third@example.com>
+In-Reply-To: <second@example.com>
+References: <first@example.com> <second@example.com>
+
+Sounds good.

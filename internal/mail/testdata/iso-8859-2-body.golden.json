@@ -1,0 +1,26 @@
+{
+  "MessageID": "l2-1@example.com",
+  "Date": "2026-10-23T13:00:00Z",
+  "From": [
+    {
+      "Name": "",
+      "Email": "test@example.com"
+    }
+  ],
+  "ReplyTo": [],
+  "To": [
+    {
+      "Name": "",
+      "Email": "recipient@example.com"
+    }
+  ],
+  "Cc": [],
+  "Subject": "Latin2 body",
+  "InReplyTo": "",
+  "References": null,
+  "TextBody": "Čak šumi ćevapi žđ\r\n",
+  "HTMLBody": "",
+  "Attachments": null,
+  "ReceiptTo": "",
+  "Receipt": null
+}

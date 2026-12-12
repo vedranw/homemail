@@ -1,0 +1,26 @@
+{
+  "MessageID": "plain-1@example.com",
+  "Date": "2026-10-20T14:03:00+02:00",
+  "From": [
+    {
+      "Name": "Test User",
+      "Email": "test@example.com"
+    }
+  ],
+  "ReplyTo": [],
+  "To": [
+    {
+      "Name": "Recipient",
+      "Email": "recipient@example.com"
+    }
+  ],
+  "Cc": [],
+  "Subject": "Plain greeting",
+  "InReplyTo": "",
+  "References": null,
+  "TextBody": "Hello,\r\n\r\nthis is a plain text message.\r\n",
+  "HTMLBody": "",
+  "Attachments": null,
+  "ReceiptTo": "",
+  "Receipt": null
+}

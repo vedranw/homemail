@@ -1,0 +1,116 @@
+# Checks every push to main and every pull request: formatting, go vet, all
+# tests (with a real Postgres for the store package), the JavaScript syntax,
+# known vulnerabilities and the Docker build. A red mark on GitHub means one
+# of them failed. Once a week it runs on main by itself too, since a
+# vulnerability can be found in code that did not change.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays, 06:17 UTC
+
+# The token GitHub hands this workflow may only read the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels a run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      # A Postgres next to the job, for the integration tests of
+      # internal/store. It exists for this one run only, so its password is
+      # no secret.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: homemail
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: homemail_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U homemail -d homemail_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgres://homemail:ci-only@localhost:5432/homemail_test?sslmode=disable
+
+    steps:
+      # Actions are pinned to a commit, not a tag: a tag can be moved to
+      # other code later, a commit cannot.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # nothing here pushes back
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod # the Go version the project says it needs
+
+      - name: Formatting (gofmt)
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "Not formatted with gofmt; run: gofmt -w ."
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: Tests, with the race detector
+        run: go test -race -count=1 ./...
+
+      # The store tests skip themselves without a database. Here one is
+      # there, so a skip means something is wrong with the setup.
+      - name: The database tests really ran
+        run: |
+          go test -count=1 -v ./internal/store | tee store.log
+          if grep -q -- '--- SKIP' store.log; then
+            echo "store tests were skipped: is TEST_DATABASE_URL set?"
+            exit 1
+          fi
+
+      - name: JavaScript syntax
+        run: node --check web/app.js && node --check web/i18n.js && node --check web/theme.js && node --check web/sw.js && node --check tools/demo/shoot.mjs
+
+  # Known vulnerabilities in Go itself and in the modules, among the code the
+  # program really calls. A red mark here usually means: a new Go or module
+  # version has the fix, update go.mod (and the Dockerfile's golang image).
+  vulncheck:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -t homemail .

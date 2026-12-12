@@ -1,0 +1,16 @@
+name: An idea
+description: Something HomeMail could do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What you would like
+      description: What you want to do, and what gets in the way now. The why helps more than a finished design.
+    validations:
+      required: true
+  - type: textarea
+    id: else
+    attributes:
+      label: Anything else
+      description: How you work around it today, or how another mail program does it.
