@@ -1,6 +1,7 @@
 # HomeMail
 
 [![CI](https://github.com/vedranw/homemail/actions/workflows/ci.yml/badge.svg)](https://github.com/vedranw/homemail/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/vedranw/homemail)](https://github.com/vedranw/homemail/releases/latest)
 [![Go 1.27](https://img.shields.io/badge/Go-1.27-green?logo=go&logoColor=white)](go.mod)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
