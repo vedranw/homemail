@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -417,5 +418,62 @@ func TestCopy(t *testing.T) {
 	}
 	if _, _, err := c.Copy(ctx, "INBOX", uidValidity, 1, "Nowhere"); err == nil {
 		t.Error("copying into a mailbox that does not exist: no error")
+	}
+}
+
+func TestManyAtOnce(t *testing.T) {
+	cfg, tr, user := startServerUser(t)
+	for range 3 {
+		if _, err := user.Append("INBOX", bytes.NewReader([]byte("Subject: x\r\n\r\nx\r\n")), &goimap.AppendOptions{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c, uidValidity := dialTest(t, cfg) // INBOX holds UIDs 1 to 4
+	ctx := context.Background()
+
+	stores := tr.count("STORE") + tr.count("UID")
+	flags, err := c.UpdateFlagsOf(ctx, "INBOX", uidValidity, []uint32{1, 2, 3, 99}, AddFlags, `\Flagged`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(flags) != 3 {
+		t.Errorf("flags for %d messages, want 3 (99 is not there): %v", len(flags), flags)
+	}
+	for uid, f := range flags {
+		if !slices.Contains(f, `\Flagged`) {
+			t.Errorf("uid %d flags %v, want \\Flagged", uid, f)
+		}
+	}
+	// Starred already: the server may say nothing, the answer is still there.
+	if again, err := c.UpdateFlagsOf(ctx, "INBOX", uidValidity, []uint32{1, 2}, AddFlags, `\Flagged`); err != nil || len(again) != 2 {
+		t.Errorf("starring again = %v, %v; want both", again, err)
+	}
+	if n := tr.count("STORE") + tr.count("UID") - stores; n > 6 {
+		t.Errorf("%d commands for two changes of several messages; want one each, with a fetch at most", n)
+	}
+
+	gone, err := c.MoveMessages(ctx, "INBOX", uidValidity, []uint32{1, 2, 99}, "Archive")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(gone, []uint32{99}) {
+		t.Errorf("gone = %v, want [99]", gone)
+	}
+	if st, _ := c.Select(ctx, "Archive"); st.NumMessages != 2 {
+		t.Errorf("Archive holds %d messages, want the 2 moved", st.NumMessages)
+	}
+
+	gone, err = c.DeleteForeverMessages(ctx, "INBOX", uidValidity, []uint32{3, 4, 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(gone, []uint32{1}) {
+		t.Errorf("gone = %v, want [1], moved before", gone)
+	}
+	if st, _ := c.Select(ctx, "INBOX"); st.NumMessages != 0 {
+		t.Errorf("INBOX holds %d messages, want none", st.NumMessages)
+	}
+	if _, err := c.MoveMessages(ctx, "INBOX", uidValidity+1, []uint32{1}, "Archive"); !errors.Is(err, ErrUIDValidityChanged) {
+		t.Errorf("stale UIDVALIDITY: err = %v, want ErrUIDValidityChanged", err)
 	}
 }

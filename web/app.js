@@ -53,6 +53,7 @@ const state = {
   current: null, // the open message, as /api/messages/:id answered
   replyAll: false, // the answer form is for Reply all
   moveTargetsFor: null, // "account/mailbox" the Move to list was filled for
+  bulkTargetsFor: null, // likewise for the Move to of the ticked messages
   search: null, // the words searched for while the list shows search results
   searchIn: "all", // where the words are looked for: "all" of a message, or only its "from"
   serverSearched: null, // the search (searchKey) the mail servers were last asked
@@ -742,6 +743,7 @@ async function showMailbox(mb) {
   state.nextCursor = null;
   state.endCursor = null;
   listData.clear();
+  untickAll();
   $("empty").textContent = t("list.noMessages");
   updateServerSearch();
   $("messages").replaceChildren();
@@ -794,6 +796,7 @@ async function showSearch(q, searchIn = "all") {
   state.nextCursor = null;
   state.endCursor = null;
   listData.clear();
+  untickAll();
   if (document.activeElement !== $("search-input")) {
     $("search-input").value = q; // also when the address was typed or came back
   }
@@ -965,9 +968,19 @@ function messageItem(m) {
       )
     : "";
 
+  const picked = selected.has(m.id);
   const item = el(
     "li",
-    { class: m.seen ? "item" : "item unread", "data-testid": "message-row" },
+    { class: `item${m.seen ? "" : " unread"}${picked ? " picked" : ""}`, "data-testid": "message-row" },
+    // Beside the link, not in it: a tick does not open the message.
+    el("input", {
+      type: "checkbox",
+      class: "pick",
+      checked: picked,
+      ariaLabel: t("bulk.pick"),
+      "data-testid": "message-select",
+      onclick: (event) => pick(m.id, event.target.checked, event.shiftKey),
+    }),
     el(
       "a",
       { href: `${listHash()}/message/${m.id}` },
@@ -1572,6 +1585,7 @@ $("label-form").addEventListener("submit", async (event) => {
     $("label-fields").disabled = false;
   }
   closeLabelDialog();
+  forgetMoveTargets(); // a new or renamed label is somewhere to move to
   await loadMailboxes().catch(showError);
   redrawList(); // its new name and colour on the lines of the list
   if (mailbox) {
@@ -1607,6 +1621,7 @@ $("label-delete").addEventListener("click", async () => {
     return;
   }
   showNotice(t("label.deleted", { name: mailbox.name }));
+  forgetMoveTargets();
   if (state.mailbox?.id === mailbox.id) {
     location.hash = "#/";
   }
@@ -1619,6 +1634,15 @@ $("label-delete").addEventListener("click", async () => {
 // A message has a label when it is also in that label's mailbox, so giving
 // it one copies it there on the mail server, and taking one away deletes
 // that copy. With Gmail it stays one message all the while.
+
+// forgetMoveTargets makes the Move to lists ask the server again.
+function forgetMoveTargets() {
+  state.moveTargetsFor = null;
+  state.bulkTargetsFor = null;
+  if (state.current) {
+    loadMoveTargets(state.current).catch(showError);
+  }
+}
 
 // labelsOf returns the labels of an account, sorted as in the sidebar.
 function labelsOf(account) {
@@ -1664,28 +1688,35 @@ async function changeLabels(add, remove) {
   await refreshCounts();
 }
 
+// labelsFor is what the labels dialog is open for: the open message, or
+// the ticked ones ({ ids, account }) of the list.
+let labelsFor = null;
+
 // openLabelsDialog shows every label of the open message's account, those
-// it has ticked.
-function openLabelsDialog() {
+// it has ticked. For several messages, ids, a label all of them have is
+// ticked, and one only some have shows a dash: left so, it stays as it is
+// on each.
+function openLabelsDialog(ids = null) {
   const m = state.current;
-  if (!m) {
+  let messages = [m];
+  let account = m?.account;
+  if (ids) {
+    messages = ids.map((id) => listData.get(id)).filter(Boolean);
+    account = rowAccount(messages[0] ?? {});
+  }
+  if (!account || messages.length === 0) {
     return;
   }
-  const labels = labelsOf(m.account);
+  labelsFor = ids ? { ids, account } : { message: m.id, account };
+  const labels = labelsOf(account);
   $("labels-choices").replaceChildren(
-    ...labels.map((b) =>
-      el(
-        "li",
-        {},
-        el(
-          "label",
-          { class: "label-choice" },
-          el("input", { type: "checkbox", value: String(b.id), checked: m.labels?.includes(b.id), "data-testid": "labels-choice" }),
-          labelIcon(b),
-          el("span", {}, b.name),
-        ),
-      ),
-    ),
+    ...labels.map((b) => {
+      const having = messages.filter((x) => x.labels?.includes(b.id)).length;
+      const start = having === 0 ? "off" : having === messages.length ? "on" : "some";
+      const box = el("input", { type: "checkbox", value: String(b.id), checked: start === "on", indeterminate: start === "some", "data-testid": "labels-choice" });
+      box.dataset.start = start;
+      return el("li", {}, el("label", { class: "label-choice" }, box, labelIcon(b), el("span", {}, b.name)));
+    }),
   );
   $("labels-none").hidden = labels.length > 0;
   $("labels-error").hidden = true;
@@ -1696,19 +1727,23 @@ function closeLabelsDialog() {
   $("labels-dialog").close();
 }
 
-$("labels-button").addEventListener("click", openLabelsDialog);
+$("labels-button").addEventListener("click", () => openLabelsDialog());
 $("labels-cancel").addEventListener("click", closeLabelsDialog);
 $("labels-dialog-close").addEventListener("click", closeLabelsDialog);
 
-// New label: made in the label dialog, then given to the message.
+// New label: made in the label dialog, then given to the message, or to
+// all the ticked ones.
 $("labels-new").addEventListener("click", () => {
-  const m = state.current;
-  if (!m) {
+  const target = labelsFor;
+  if (!target) {
     return;
   }
   closeLabelsDialog();
-  openLabelDialog(m.account, null, (saved) => {
-    if (state.current?.id === m.id) {
+  openLabelDialog(target.account, null, (saved) => {
+    if (target.ids) {
+      return bulkBusy(() => bulk("labels", target.ids, { add: [saved.id], remove: [] }));
+    }
+    if (state.current?.id === target.message) {
       return busy(() => changeLabels([saved.id], []));
     }
   });
@@ -1716,15 +1751,15 @@ $("labels-new").addEventListener("click", () => {
 
 $("labels-form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const m = state.current;
-  if (!m) {
+  const target = labelsFor;
+  if (!target || (!target.ids && state.current?.id !== target.message)) {
     closeLabelsDialog();
     return;
   }
-  const had = m.labels ?? [];
-  const ticked = [...$("labels-choices").querySelectorAll("input:checked")].map((i) => Number(i.value));
-  const add = ticked.filter((id) => !had.includes(id));
-  const remove = had.filter((id) => !ticked.includes(id));
+  // What changed from how each box started; a dash left alone changes nothing.
+  const boxes = [...$("labels-choices").querySelectorAll("input")];
+  const add = boxes.filter((b) => b.checked && b.dataset.start !== "on").map((b) => Number(b.value));
+  const remove = boxes.filter((b) => !b.checked && !b.indeterminate && b.dataset.start !== "off").map((b) => Number(b.value));
   if (add.length + remove.length === 0) {
     closeLabelsDialog();
     return;
@@ -1732,7 +1767,11 @@ $("labels-form").addEventListener("submit", async (event) => {
   $("labels-error").hidden = true;
   $("labels-fields").disabled = true;
   try {
-    await changeLabels(add, remove);
+    if (target.ids) {
+      await bulkBusy(() => bulk("labels", target.ids, { add, remove }), true);
+    } else {
+      await changeLabels(add, remove);
+    }
   } catch (err) {
     $("labels-error").textContent = err.message;
     $("labels-error").hidden = false;
@@ -1741,6 +1780,309 @@ $("labels-form").addEventListener("submit", async (event) => {
     $("labels-fields").disabled = false;
   }
   closeLabelsDialog();
+});
+
+$("labels-dialog").addEventListener("close", () => {
+  labelsFor = null; // also after Escape
+});
+
+// --- Several messages at once --------------------------------------------------
+//
+// Each line of the list has a tick box. While any is ticked, a bar takes
+// the place of the list's head, with what can be done to them all: one
+// request, POST /api/messages/batch, and one command per mailbox to the
+// mail server. A message that cannot be changed does not stop the others.
+
+const selected = new Set(); // ids of the ticked lines
+let lastPicked = null; // the line ticked last, where Shift+click starts from
+
+// rowAccount and rowRole say whose a listed message is and what kind of
+// mailbox it is in: a search result says so itself, a mailbox's line is in
+// the mailbox shown.
+function rowAccount(m) {
+  return state.search === null ? state.mailbox?.account : m.account;
+}
+
+function rowRole(m) {
+  return (state.search === null ? state.mailbox?.role : m.role) ?? "";
+}
+
+function listedIds() {
+  return [...$("messages").children].map((item) => Number(item.dataset.id));
+}
+
+// pick ticks or unticks a line; with Shift, also every line between it and
+// the one ticked before, as in a file manager.
+function pick(id, on, range) {
+  let ids = [id];
+  if (range && lastPicked !== null && lastPicked !== id) {
+    const listed = listedIds();
+    const from = listed.indexOf(lastPicked);
+    const to = listed.indexOf(id);
+    if (from >= 0 && to >= 0) {
+      ids = listed.slice(Math.min(from, to), Math.max(from, to) + 1);
+    }
+  }
+  for (const x of ids) {
+    if (on) {
+      selected.add(x);
+    } else {
+      selected.delete(x);
+    }
+  }
+  lastPicked = id;
+  drawBulk();
+}
+
+function untickAll() {
+  selected.clear();
+  lastPicked = null;
+  drawBulk();
+}
+
+function tickedMessages() {
+  return [...selected].map((id) => listData.get(id)).filter(Boolean);
+}
+
+// drawBulk shows the ticks on the lines, and the bar with what it would do
+// to the ticked messages: Mark read unless all are read, Star unless all
+// are starred, Delete for good when all are in Trash or Spam.
+function drawBulk() {
+  for (const id of selected) {
+    if (!listData.has(id)) {
+      selected.delete(id); // left the list
+    }
+  }
+  for (const item of $("messages").children) {
+    const on = selected.has(Number(item.dataset.id));
+    item.classList.toggle("picked", on);
+    const box = item.querySelector(".pick");
+    if (box) {
+      box.checked = on;
+    }
+  }
+  const n = selected.size;
+  document.body.classList.toggle("picking", n > 0);
+  $("bulk-bar").hidden = n === 0;
+  $("list-head").hidden = n > 0;
+  if (n === 0) {
+    return;
+  }
+  const all = listedIds().length;
+  $("select-all").checked = n === all;
+  $("select-all").indeterminate = n < all;
+  $("bulk-count").textContent = t("bulk.count", { n });
+
+  const ms = tickedMessages();
+  const allSeen = ms.every((m) => m.seen);
+  const allStarred = ms.every((m) => m.starred);
+  bulkButton("bulk-seen", allSeen ? "mail" : "mail-open", t(allSeen ? "msg.markUnread" : "msg.markRead"));
+  bulkButton("bulk-star", "star", t(allStarred ? "msg.unstar" : "msg.star"), allStarred ? "filled" : "");
+
+  // Labels and mailboxes belong to an account: for one account only.
+  const accounts = new Set(ms.map(rowAccount));
+  const account = accounts.size === 1 ? [...accounts][0] : null;
+  $("bulk-labels").hidden = account === null;
+  $("bulk-move-wrap").hidden = account === null;
+  if (account !== null) {
+    loadBulkTargets(account).catch((err) => {
+      state.bulkTargetsFor = null;
+      showError(err);
+    });
+  }
+
+  const roles = ms.map(rowRole);
+  const forever = roles.every((r) => r === "trash" || r === "junk");
+  bulkButton("bulk-delete", "trash", t(forever ? "msg.deleteForever" : "msg.delete"));
+  const allSpam = roles.every((r) => r === "junk");
+  const spammable = ms.filter((m) => !["junk", "trash"].includes(rowRole(m)) && junkOf(rowAccount(m)));
+  $("bulk-spam").hidden = !allSpam && spammable.length === 0;
+  bulkButton("bulk-spam", "spam", t(allSpam ? "msg.notSpam" : "msg.spam"));
+}
+
+// bulkButton sets a button of the bar: an icon, its name in the tooltip.
+function bulkButton(id, iconName, text, iconClass = "") {
+  const button = $(id);
+  button.replaceChildren(icon(iconName, iconClass));
+  button.title = text;
+  button.ariaLabel = text;
+}
+
+// loadBulkTargets fills the bar's "Move to" with the mailboxes of the
+// account on the server, except the one shown.
+async function loadBulkTargets(account) {
+  const here = state.search === null ? state.mailbox?.name : null;
+  const key = `${account}/${here}`;
+  if (state.bulkTargetsFor === key) {
+    return;
+  }
+  state.bulkTargetsFor = key;
+  $("bulk-move").replaceChildren(el("option", { value: "" }, t("msg.moveTo")));
+  const { mailboxes } = await api(`/api/server/mailboxes?account=${account}`);
+  if (state.bulkTargetsFor !== key) {
+    return;
+  }
+  const targets = mailboxes.filter((b) => b.selectable && b.name !== here);
+  $("bulk-move").append(...targets.map((b) => el("option", { value: b.name }, b.name)));
+}
+
+// bulkBusy runs a change of the ticked messages with the bar disabled, as
+// busy does for the open message. With rethrow the caller shows the error.
+async function bulkBusy(change, rethrow = false) {
+  const controls = $("bulk-bar").querySelectorAll("button, select, input");
+  for (const c of controls) {
+    c.disabled = true;
+  }
+  clearError();
+  try {
+    await change();
+  } catch (err) {
+    if (rethrow) {
+      throw err;
+    }
+    showError(err);
+  } finally {
+    for (const c of controls) {
+      c.disabled = false;
+    }
+  }
+}
+
+// What each action does to a message's line, if it stays in the list.
+const bulkFlags = {
+  read: { seen: true },
+  unread: { seen: false },
+  star: { starred: true },
+  unstar: { starred: false },
+};
+
+// bulk does action to the messages ids and shows what came of it: lines
+// that left the mailbox go, the others are drawn anew and stay ticked, for
+// what comes next. Those that failed stay too, with the reason the first
+// one failed.
+async function bulk(action, ids, extra = {}) {
+  if (ids.length === 0) {
+    return;
+  }
+  const result = await send("POST", "/api/messages/batch", { ids, action, ...extra });
+  const leaves = ["move", "delete", "delete_forever", "spam"].includes(action);
+  let leftOpen = false;
+  for (const d of result.done) {
+    if (leaves || d.gone) {
+      selected.delete(d.id);
+      leftOpen ||= state.openId === d.id;
+      leaveList(d.id);
+      listData.delete(d.id);
+      continue;
+    }
+    const change = action === "labels" ? { labels: d.labels } : bulkFlags[action];
+    if (state.openId === d.id && state.current) {
+      if (change.labels) {
+        showMessageLabels(change.labels);
+      }
+      showFlags({ ...state.current, ...change });
+    } else if (listData.has(d.id)) {
+      const m = { ...listData.get(d.id), ...change };
+      listData.set(d.id, m);
+      listItem(d.id)?.replaceWith(messageItem(m));
+    }
+  }
+  drawBulk();
+  if (leftOpen) {
+    location.hash = listHash();
+  }
+
+  const done = result.done.length;
+  if (done > 0) {
+    showNotice(bulkNotice(action, extra, done));
+  }
+  if (result.failed.length > 0) {
+    const first = result.failed[0];
+    const reason = hasText(`error.${first.code}`) ? t(`error.${first.code}`) : first.error;
+    showError(new Error(t("bulk.failed", { n: result.failed.length, error: reason })));
+  }
+  await refreshCounts();
+}
+
+// bulkNotice says what was done to how many.
+function bulkNotice(action, extra, n) {
+  switch (action) {
+    case "move":
+      return extra.mailbox === "INBOX" ? t("bulk.notSpam", { n }) : t("bulk.moved", { n, mailbox: extra.mailbox });
+    case "delete":
+      return t("bulk.deleted", { n });
+    case "delete_forever":
+      return t("bulk.deletedForever", { n });
+    case "spam":
+      return t("bulk.spam", { n });
+    default:
+      return t("bulk.changed", { n });
+  }
+}
+
+$("select-all").addEventListener("click", () => {
+  // Ticks every line loaded so far; with all ticked, unticks them.
+  const all = listedIds();
+  if (selected.size === all.length) {
+    untickAll();
+    return;
+  }
+  for (const id of all) {
+    selected.add(id);
+  }
+  drawBulk();
+});
+$("bulk-clear").addEventListener("click", untickAll);
+$("bulk-seen").addEventListener("click", () => {
+  const ms = tickedMessages();
+  bulkBusy(() => bulk(ms.every((m) => m.seen) ? "unread" : "read", ms.map((m) => m.id)));
+});
+$("bulk-star").addEventListener("click", () => {
+  const ms = tickedMessages();
+  bulkBusy(() => bulk(ms.every((m) => m.starred) ? "unstar" : "star", ms.map((m) => m.id)));
+});
+$("bulk-labels").addEventListener("click", () => openLabelsDialog([...selected]));
+$("bulk-move").addEventListener("change", () => {
+  const dest = $("bulk-move").value;
+  $("bulk-move").value = "";
+  if (dest) {
+    bulkBusy(() => bulk("move", [...selected], { mailbox: dest }));
+  }
+});
+$("bulk-delete").addEventListener("click", async () => {
+  const ms = tickedMessages();
+  if (ms.every((m) => ["trash", "junk"].includes(rowRole(m)))) {
+    const sure = await ask({
+      title: t("msg.deleteForever"),
+      text: t("bulk.confirmForever", { n: ms.length }),
+      ok: t("msg.deleteForever"),
+      okIcon: "trash",
+      danger: true,
+    });
+    if (sure) {
+      bulkBusy(() => bulk("delete_forever", ms.map((m) => m.id)));
+    }
+    return;
+  }
+  // To Trash, from where they can be taken back; those already there stay.
+  bulkBusy(() => bulk("delete", ms.filter((m) => rowRole(m) !== "trash").map((m) => m.id)));
+});
+$("bulk-spam").addEventListener("click", () => {
+  const ms = tickedMessages();
+  if (ms.every((m) => rowRole(m) === "junk")) {
+    bulkBusy(() => bulk("move", ms.map((m) => m.id), { mailbox: "INBOX" }));
+    return;
+  }
+  const ids = ms.filter((m) => !["junk", "trash"].includes(rowRole(m)) && junkOf(rowAccount(m))).map((m) => m.id);
+  bulkBusy(() => bulk("spam", ids));
+});
+// Escape unticks everything, unless it is for something else: a field, a
+// dialog, the search box.
+document.addEventListener("keydown", (event) => {
+  const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName) && !document.activeElement.classList.contains("pick");
+  if (event.key === "Escape" && selected.size > 0 && !typing && !document.querySelector("dialog[open]")) {
+    untickAll();
+  }
 });
 
 // --- Writing -------------------------------------------------------------------
@@ -2340,9 +2682,16 @@ function stopListening() {
 async function reloadList() {
   const pane = $("list-pane");
   const top = pane.scrollTop;
+  const ticked = [...selected];
   await loadMailboxes();
   await showMailbox(state.mailbox);
   pane.scrollTop = top;
+  for (const id of ticked) {
+    if (listData.has(id)) {
+      selected.add(id);
+    }
+  }
+  drawBulk();
 }
 
 // --- Navigation ----------------------------------------------------------------

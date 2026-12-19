@@ -406,5 +406,46 @@
   "error.not_a_label": "Nur Labels lassen sich ändern, nicht Posteingang, Gesendet, Spam und dergleichen.",
   "error.has_sublabels": "Unter diesem Label liegen weitere Labels. Löschen Sie zuerst diese.",
   "error.last_copy": "Dies ist die einzige Kopie der Nachricht. Verschieben Sie sie, statt das Label zu entfernen.",
-  "error.invalid_label_color": "Diese Farbe gibt es nicht."
+  "error.invalid_label_color": "Diese Farbe gibt es nicht.",
+  "bulk.label": "Markierte Nachrichten",
+  "bulk.all": "Alle markieren",
+  "bulk.pick": "Markieren",
+  "bulk.clear": "Markierung aufheben",
+  "bulk.clearTitle": "Markierung aufheben (Esc)",
+  "bulk.count": {
+    "one": "{n} markiert",
+    "other": "{n} markiert"
+  },
+  "bulk.changed": {
+    "one": "{n} Nachricht geändert.",
+    "other": "{n} Nachrichten geändert."
+  },
+  "bulk.moved": {
+    "one": "{n} Nachricht nach {mailbox} verschoben.",
+    "other": "{n} Nachrichten nach {mailbox} verschoben."
+  },
+  "bulk.deleted": {
+    "one": "{n} Nachricht in den Papierkorb verschoben.",
+    "other": "{n} Nachrichten in den Papierkorb verschoben."
+  },
+  "bulk.deletedForever": {
+    "one": "{n} Nachricht endgültig gelöscht.",
+    "other": "{n} Nachrichten endgültig gelöscht."
+  },
+  "bulk.spam": {
+    "one": "{n} Nachricht in den Spam verschoben.",
+    "other": "{n} Nachrichten in den Spam verschoben."
+  },
+  "bulk.notSpam": {
+    "one": "{n} Nachricht zurück in den Posteingang verschoben.",
+    "other": "{n} Nachrichten zurück in den Posteingang verschoben."
+  },
+  "bulk.failed": {
+    "one": "{n} Nachricht konnte nicht geändert werden: {error}",
+    "other": "{n} Nachrichten konnten nicht geändert werden. Die erste: {error}"
+  },
+  "bulk.confirmForever": {
+    "one": "{n} Nachricht endgültig löschen? Das kann nicht rückgängig gemacht werden.",
+    "other": "{n} Nachrichten endgültig löschen? Das kann nicht rückgängig gemacht werden."
+  }
 }

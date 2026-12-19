@@ -36,6 +36,7 @@ type Store interface {
 	Search(ctx context.Context, accountIDs []int64, q search.Query, limit int, after store.Cursor) ([]store.SearchResult, error)
 	GetMessage(ctx context.Context, id int64) (*store.StoredMessage, error)
 	LabelsOf(ctx context.Context, id int64) ([]int64, error)
+	AccountsOf(ctx context.Context, ids []int64) (map[int64]int64, error)
 	GetRaw(ctx context.Context, id int64) ([]byte, error)
 	AttachmentContent(ctx context.Context, messageID int64, index int) ([]byte, error)
 	SetAttachmentContent(ctx context.Context, messageID int64, index int, content []byte) error
@@ -78,6 +79,13 @@ type Actions interface {
 	RenameLabel(ctx context.Context, mailboxID int64, newName string) (store.Mailbox, error)
 	DeleteLabel(ctx context.Context, mailboxID int64) error
 	ChangeLabels(ctx context.Context, id int64, add, remove []int64) (actions.LabelChange, error)
+
+	SetFlagOf(ctx context.Context, ids []int64, flag string, on bool) ([]int64, actions.Failures)
+	MoveOf(ctx context.Context, ids []int64, dest string) ([]int64, actions.Failures)
+	DeleteOf(ctx context.Context, ids []int64) ([]int64, actions.Failures, string)
+	SpamOf(ctx context.Context, ids []int64) ([]int64, actions.Failures, string)
+	DeleteForeverOf(ctx context.Context, ids []int64) ([]int64, actions.Failures)
+	ChangeLabelsOf(ctx context.Context, ids []int64, add, remove []int64) (map[int64]actions.LabelChange, actions.Failures)
 }
 
 // Connect opens a connection to the mail server for one request. It returns
@@ -205,6 +213,7 @@ func NewRouter(o Options) *gin.Engine {
 	private.PATCH("/messages/:id", h.updateMessage)
 	private.POST("/messages/:id/move", h.moveMessage)
 	private.PATCH("/messages/:id/labels", h.changeLabels)
+	private.POST("/messages/batch", h.batchMessages)
 	private.DELETE("/messages/:id", h.deleteMessage)
 	private.GET("/server/mailboxes", h.listServerMailboxes)
 	private.POST("/send", h.send)

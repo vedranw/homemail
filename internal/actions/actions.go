@@ -45,6 +45,9 @@ type Remote interface {
 	UpdateFlags(ctx context.Context, mailbox string, uidValidity, uid uint32, op imap.FlagOp, flags ...string) ([]string, error)
 	Move(ctx context.Context, mailbox string, uidValidity, uid uint32, dest string) error
 	Copy(ctx context.Context, mailbox string, uidValidity, uid uint32, dest string) (destUIDValidity, destUID uint32, err error)
+	UpdateFlagsOf(ctx context.Context, mailbox string, uidValidity uint32, uids []uint32, op imap.FlagOp, flags ...string) (map[uint32][]string, error)
+	MoveMessages(ctx context.Context, mailbox string, uidValidity uint32, uids []uint32, dest string) (gone []uint32, err error)
+	DeleteForeverMessages(ctx context.Context, mailbox string, uidValidity uint32, uids []uint32) (gone []uint32, err error)
 	ListMailboxes(ctx context.Context) ([]imap.MailboxInfo, error)
 	ReadPart(ctx context.Context, mailbox string, uidValidity, uid uint32, part string, read func(io.Reader) error) error
 	DeleteForever(ctx context.Context, mailbox string, uidValidity, uid uint32) error

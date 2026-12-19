@@ -68,6 +68,9 @@ type fakeStore struct {
 	messageErr error
 	labels     []int64 // LabelsOf
 
+	batchIDs     []int64         // AccountsOf: more messages of testAccountID
+	otherAccount map[int64]int64 // AccountsOf: messages of other accounts
+
 	raw    []byte // GetRaw
 	rawErr error
 
@@ -343,6 +346,20 @@ func (f *fakeStore) LabelsOf(context.Context, int64) ([]int64, error) {
 	return f.labels, nil
 }
 
+// AccountsOf answers testAccountID for message, the one GetMessage knows,
+// and for those in otherAccount the account given there.
+func (f *fakeStore) AccountsOf(_ context.Context, ids []int64) (map[int64]int64, error) {
+	got := map[int64]int64{}
+	for _, id := range ids {
+		if a, ok := f.otherAccount[id]; ok {
+			got[id] = a
+		} else if f.message != nil && (id == f.message.ID || slices.Contains(f.batchIDs, id)) {
+			got[id] = testAccountID
+		}
+	}
+	return got, nil
+}
+
 func (f *fakeStore) GetRaw(context.Context, int64) ([]byte, error) {
 	return f.raw, f.rawErr
 }
@@ -522,6 +539,7 @@ type fakeActions struct {
 	listErr    error
 	labelErr   error               // for CreateLabel, RenameLabel, DeleteLabel and ChangeLabels
 	change     actions.LabelChange // what ChangeLabels answers
+	batchFail  []int64             // the ids the changes of several fail, with labelErr
 	calls      []string            // what was done, e.g. `SetFlag 5 \Seen true`
 	closed     bool                // the connection was closed
 
@@ -579,6 +597,53 @@ func (f *fakeActions) DeleteLabel(_ context.Context, id int64) error {
 func (f *fakeActions) ChangeLabels(_ context.Context, id int64, add, remove []int64) (actions.LabelChange, error) {
 	f.calls = append(f.calls, fmt.Sprintf("ChangeLabels %d +%v -%v", id, add, remove))
 	return f.change, f.labelErr
+}
+
+// The changes of several messages: recorded, each failing the ids in
+// batchFail with labelErr.
+func (f *fakeActions) batch(what string, ids []int64) ([]int64, actions.Failures) {
+	f.calls = append(f.calls, fmt.Sprintf("%s %v", what, ids))
+	var done []int64
+	failed := actions.Failures{}
+	for _, id := range ids {
+		if slices.Contains(f.batchFail, id) {
+			failed[id] = f.labelErr
+		} else {
+			done = append(done, id)
+		}
+	}
+	return done, failed
+}
+
+func (f *fakeActions) SetFlagOf(_ context.Context, ids []int64, flag string, on bool) ([]int64, actions.Failures) {
+	return f.batch(fmt.Sprintf("SetFlagOf %s %t", flag, on), ids)
+}
+
+func (f *fakeActions) MoveOf(_ context.Context, ids []int64, dest string) ([]int64, actions.Failures) {
+	return f.batch("MoveOf "+dest, ids)
+}
+
+func (f *fakeActions) DeleteOf(_ context.Context, ids []int64) ([]int64, actions.Failures, string) {
+	done, failed := f.batch("DeleteOf", ids)
+	return done, failed, "Trash"
+}
+
+func (f *fakeActions) SpamOf(_ context.Context, ids []int64) ([]int64, actions.Failures, string) {
+	done, failed := f.batch("SpamOf", ids)
+	return done, failed, "Spam"
+}
+
+func (f *fakeActions) DeleteForeverOf(_ context.Context, ids []int64) ([]int64, actions.Failures) {
+	return f.batch("DeleteForeverOf", ids)
+}
+
+func (f *fakeActions) ChangeLabelsOf(_ context.Context, ids []int64, add, remove []int64) (map[int64]actions.LabelChange, actions.Failures) {
+	done, failed := f.batch(fmt.Sprintf("ChangeLabelsOf +%v -%v", add, remove), ids)
+	changes := map[int64]actions.LabelChange{}
+	for _, id := range done {
+		changes[id] = f.change
+	}
+	return changes, failed
 }
 
 func (f *fakeActions) Mailboxes(context.Context) ([]imap.MailboxInfo, error) {

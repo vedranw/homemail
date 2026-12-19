@@ -165,9 +165,10 @@ func TestEveryErrorCodeHasEnglish(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// abortWithCode(c, status, "code", ...), and code, msg := "code" where
-		// the code is picked first.
-		for _, re := range []string{`abortWithCode\(c, [^,]+, "([a-z_]+)"`, `code, (?:msg|params) :?= "([a-z_]+)"`} {
+		// abortWithCode(c, status, "code", ...), code, msg := "code" where
+		// the code is picked first, and return http.StatusX, "code", ...
+		// where a function picks it (actionFailure).
+		for _, re := range []string{`abortWithCode\(c, [^,]+, "([a-z_]+)"`, `code, (?:msg|params) :?= "([a-z_]+)"`, `return http\.Status\w+, "([a-z_]+)"`} {
 			for _, m := range regexp.MustCompile(re).FindAllStringSubmatch(string(src), -1) {
 				codes[m[1]] = true
 			}

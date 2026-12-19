@@ -55,10 +55,50 @@ type fakeRemote struct {
 	labelCalls []string // CreateMailbox, RenameMailbox, DeleteMailbox calls
 	labelErr   error
 
+	many    []string // the calls for several messages
+	manyErr error
+	gone    []uint32 // UIDs those find missing
+
 	copies       []moveCall // Copy calls
 	copyErr      error
 	copyValidity uint32 // what Copy answers: the UIDVALIDITY of the target
 	copyUID      uint32 // and the UID there, 0 for a server without UIDPLUS
+}
+
+// The commands for several messages: recorded, with gone the UIDs they
+// find missing and manyErr their error.
+func (f *fakeRemote) UpdateFlagsOf(_ context.Context, mailbox string, uidValidity uint32, uids []uint32, op imap.FlagOp, flags ...string) (map[uint32][]string, error) {
+	f.many = append(f.many, fmt.Sprintf("flags %s %d %v %v %v", mailbox, uidValidity, uids, op, flags))
+	if f.manyErr != nil {
+		return nil, f.manyErr
+	}
+	got := map[uint32][]string{}
+	for _, uid := range uids {
+		if !slices.Contains(f.gone, uid) {
+			got[uid] = f.result
+		}
+	}
+	return got, nil
+}
+
+func (f *fakeRemote) MoveMessages(_ context.Context, mailbox string, uidValidity uint32, uids []uint32, dest string) ([]uint32, error) {
+	f.many = append(f.many, fmt.Sprintf("move %s %d %v %s", mailbox, uidValidity, uids, dest))
+	return f.goneOf(uids), f.manyErr
+}
+
+func (f *fakeRemote) DeleteForeverMessages(_ context.Context, mailbox string, uidValidity uint32, uids []uint32) ([]uint32, error) {
+	f.many = append(f.many, fmt.Sprintf("forever %s %d %v", mailbox, uidValidity, uids))
+	return f.goneOf(uids), f.manyErr
+}
+
+func (f *fakeRemote) goneOf(uids []uint32) []uint32 {
+	var gone []uint32
+	for _, uid := range uids {
+		if slices.Contains(f.gone, uid) {
+			gone = append(gone, uid)
+		}
+	}
+	return gone
 }
 
 func (f *fakeRemote) Copy(_ context.Context, mailbox string, uidValidity, uid uint32, dest string) (uint32, uint32, error) {
@@ -137,6 +177,9 @@ type fakeLocal struct {
 	copied    []string                // CopyMessage calls: from, mailbox, uid
 	deletedIn []int64                 // the mailbox of each DeleteMessages call
 	adopted   []string                // AdoptUIDValidity calls: mailbox, uidvalidity
+
+	refs     map[int64]store.MessageRef // GetMessageRef by id, instead of ref
+	setFlags []string                   // SetFlags calls: mailbox, uid
 }
 
 func (f *fakeLocal) AdoptUIDValidity(_ context.Context, mailboxID int64, uidValidity uint32) error {
@@ -190,11 +233,19 @@ func (f *fakeLocal) DeleteMessages(_ context.Context, mailboxID int64, uids []ui
 	return len(uids), f.deleteErr
 }
 
-func (f *fakeLocal) GetMessageRef(context.Context, int64) (store.MessageRef, error) {
+func (f *fakeLocal) GetMessageRef(_ context.Context, id int64) (store.MessageRef, error) {
+	if f.refs != nil {
+		ref, ok := f.refs[id]
+		if !ok {
+			return store.MessageRef{}, store.ErrNotFound
+		}
+		return ref, nil
+	}
 	return f.ref, f.getErr
 }
 
-func (f *fakeLocal) SetFlags(_ context.Context, _ int64, _ uint32, flags []string) error {
+func (f *fakeLocal) SetFlags(_ context.Context, mailboxID int64, uid uint32, flags []string) error {
+	f.setFlags = append(f.setFlags, fmt.Sprintf("%d %d", mailboxID, uid))
 	f.saved, f.savedFlags = true, flags
 	return f.setErr
 }

@@ -61,7 +61,9 @@ the mail server in the background instead and answers you from its own copy.
 - **Notifications of new mail** on the computer and the phone, also when the
   app is closed.
 - **Organising**: read and unread, star, move, delete, spam and not spam,
-  delete forever and empty Trash.
+  delete forever and empty Trash, for one message or many ticked at once.
+  **Labels** in colours, kept on the mail server (Gmail's labels, other
+  servers' folders), shown on each line of the list.
 - **Large attachments on demand**: a mail with a 17 MB video arrives in a
   second; the video is fetched when you open it.
 - **Privacy and safety**: external images in mail are blocked, and tracking

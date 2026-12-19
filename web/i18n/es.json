@@ -409,5 +409,46 @@
   "error.not_a_label": "Solo se pueden cambiar etiquetas, no Recibidos, Enviados, Spam y similares.",
   "error.has_sublabels": "Esta etiqueta tiene etiquetas debajo. Elimínalas primero.",
   "error.last_copy": "Es la única copia del mensaje. Muévelo a otro sitio en lugar de quitar la etiqueta.",
-  "error.invalid_label_color": "Ese color no existe."
+  "error.invalid_label_color": "Ese color no existe.",
+  "bulk.label": "Mensajes marcados",
+  "bulk.all": "Marcar todos",
+  "bulk.pick": "Marcar",
+  "bulk.clear": "Desmarcar todos",
+  "bulk.clearTitle": "Desmarcar todos (Esc)",
+  "bulk.count": {
+    "one": "{n} marcado",
+    "other": "{n} marcados"
+  },
+  "bulk.changed": {
+    "one": "{n} mensaje cambiado.",
+    "other": "{n} mensajes cambiados."
+  },
+  "bulk.moved": {
+    "one": "{n} mensaje movido a {mailbox}.",
+    "other": "{n} mensajes movidos a {mailbox}."
+  },
+  "bulk.deleted": {
+    "one": "{n} mensaje movido a la papelera.",
+    "other": "{n} mensajes movidos a la papelera."
+  },
+  "bulk.deletedForever": {
+    "one": "{n} mensaje eliminado para siempre.",
+    "other": "{n} mensajes eliminados para siempre."
+  },
+  "bulk.spam": {
+    "one": "{n} mensaje movido a spam.",
+    "other": "{n} mensajes movidos a spam."
+  },
+  "bulk.notSpam": {
+    "one": "{n} mensaje devuelto a la bandeja de entrada.",
+    "other": "{n} mensajes devueltos a la bandeja de entrada."
+  },
+  "bulk.failed": {
+    "one": "No se pudo cambiar {n} mensaje: {error}",
+    "other": "No se pudieron cambiar {n} mensajes. El primero: {error}"
+  },
+  "bulk.confirmForever": {
+    "one": "¿Eliminar {n} mensaje para siempre? No se puede deshacer.",
+    "other": "¿Eliminar {n} mensajes para siempre? No se puede deshacer."
+  }
 }

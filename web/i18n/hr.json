@@ -429,5 +429,55 @@
   "error.not_a_label": "Mijenjati se mogu samo labele, ne Pristigla pošta, Poslano, Spam i slično.",
   "error.has_sublabels": "Ova labela ima labele ispod sebe. Najprije obrišite njih.",
   "error.last_copy": "Ovo je jedina kopija poruke. Premjestite je umjesto da uklonite labelu.",
-  "error.invalid_label_color": "Te boje nema."
+  "error.invalid_label_color": "Te boje nema.",
+  "bulk.label": "Označene poruke",
+  "bulk.all": "Označi sve",
+  "bulk.pick": "Označi",
+  "bulk.clear": "Odznači sve",
+  "bulk.clearTitle": "Odznači sve (Esc)",
+  "bulk.count": {
+    "one": "{n} označena",
+    "few": "{n} označene",
+    "other": "{n} označenih"
+  },
+  "bulk.changed": {
+    "one": "{n} poruka je promijenjena.",
+    "few": "{n} poruke su promijenjene.",
+    "other": "{n} poruka je promijenjeno."
+  },
+  "bulk.moved": {
+    "one": "{n} poruka premještena je u pretinac {mailbox}.",
+    "few": "{n} poruke premještene su u pretinac {mailbox}.",
+    "other": "{n} poruka premješteno je u pretinac {mailbox}."
+  },
+  "bulk.deleted": {
+    "one": "{n} poruka premještena je u Otpad.",
+    "few": "{n} poruke premještene su u Otpad.",
+    "other": "{n} poruka premješteno je u Otpad."
+  },
+  "bulk.deletedForever": {
+    "one": "{n} poruka zauvijek je izbrisana.",
+    "few": "{n} poruke zauvijek su izbrisane.",
+    "other": "{n} poruka zauvijek je izbrisano."
+  },
+  "bulk.spam": {
+    "one": "{n} poruka premještena je u Spam.",
+    "few": "{n} poruke premještene su u Spam.",
+    "other": "{n} poruka premješteno je u Spam."
+  },
+  "bulk.notSpam": {
+    "one": "{n} poruka vraćena je u Pristiglu poštu.",
+    "few": "{n} poruke vraćene su u Pristiglu poštu.",
+    "other": "{n} poruka vraćeno je u Pristiglu poštu."
+  },
+  "bulk.failed": {
+    "one": "{n} poruku nije bilo moguće promijeniti: {error}",
+    "few": "{n} poruke nije bilo moguće promijeniti. Prva: {error}",
+    "other": "{n} poruka nije bilo moguće promijeniti. Prva: {error}"
+  },
+  "bulk.confirmForever": {
+    "one": "Zauvijek izbrisati {n} poruku? To se ne može poništiti.",
+    "few": "Zauvijek izbrisati {n} poruke? To se ne može poništiti.",
+    "other": "Zauvijek izbrisati {n} poruka? To se ne može poništiti."
+  }
 }

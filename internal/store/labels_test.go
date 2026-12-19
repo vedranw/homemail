@@ -350,3 +350,26 @@ func TestListAndSearchShowLabels(t *testing.T) {
 		}
 	}
 }
+
+func TestAccountsOf(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	mine, _ := s.UpsertAccount(ctx, "me@example.com", "imap.example.com")
+	theirs, _ := s.UpsertAccount(ctx, "other@example.com", "imap.example.com")
+	inbox, _ := s.UpsertMailbox(ctx, mine, "INBOX")
+	other, _ := s.UpsertMailbox(ctx, theirs, "INBOX")
+	for _, mb := range []Mailbox{inbox, other} {
+		if _, err := s.SaveMessage(ctx, mb.ID, 1, []byte("x"), nil, &mail.Message{Subject: "x"}, ServerFacts{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, b := messageIDOf(t, s, inbox.ID, 1), messageIDOf(t, s, other.ID, 1)
+
+	got, err := s.AccountsOf(ctx, []int64{a, b, 999999})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[a] != mine || got[b] != theirs {
+		t.Errorf("AccountsOf = %v, want %d: %d and %d: %d", got, a, mine, b, theirs)
+	}
+}

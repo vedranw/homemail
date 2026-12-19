@@ -406,5 +406,46 @@
   "error.not_a_label": "Only labels can be changed, not Inbox, Sent, Spam and the like.",
   "error.has_sublabels": "This label has labels below it. Delete those first.",
   "error.last_copy": "This is the only copy of the message. Move it elsewhere instead of taking the label away.",
-  "error.invalid_label_color": "There is no such colour."
+  "error.invalid_label_color": "There is no such colour.",
+  "bulk.label": "Ticked messages",
+  "bulk.all": "Tick all",
+  "bulk.pick": "Tick",
+  "bulk.clear": "Untick all",
+  "bulk.clearTitle": "Untick all (Esc)",
+  "bulk.count": {
+    "one": "{n} ticked",
+    "other": "{n} ticked"
+  },
+  "bulk.changed": {
+    "one": "{n} message changed.",
+    "other": "{n} messages changed."
+  },
+  "bulk.moved": {
+    "one": "{n} message moved to {mailbox}.",
+    "other": "{n} messages moved to {mailbox}."
+  },
+  "bulk.deleted": {
+    "one": "{n} message moved to Trash.",
+    "other": "{n} messages moved to Trash."
+  },
+  "bulk.deletedForever": {
+    "one": "{n} message deleted forever.",
+    "other": "{n} messages deleted forever."
+  },
+  "bulk.spam": {
+    "one": "{n} message moved to Spam.",
+    "other": "{n} messages moved to Spam."
+  },
+  "bulk.notSpam": {
+    "one": "{n} message moved back to the inbox.",
+    "other": "{n} messages moved back to the inbox."
+  },
+  "bulk.failed": {
+    "one": "{n} message could not be changed: {error}",
+    "other": "{n} messages could not be changed. The first: {error}"
+  },
+  "bulk.confirmForever": {
+    "one": "Delete {n} message forever? This cannot be undone.",
+    "other": "Delete {n} messages forever? This cannot be undone."
+  }
 }

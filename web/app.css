@@ -1044,11 +1044,17 @@ body.dragging-account * {
   padding: 0;
 }
 
+/* Each line has a tick box, over the start of its link, so the line's
+   background goes under it too. */
+.item {
+  position: relative;
+}
+
 .item a {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 0.1rem 0.5rem;
-  padding: 0.6rem 1rem;
+  padding: 0.6rem 1rem 0.6rem 2.4rem;
   color: inherit;
   text-decoration: none;
   border-bottom: 1px solid var(--line);
@@ -1056,6 +1062,70 @@ body.dragging-account * {
 
 .item a:hover {
   background: var(--hover);
+}
+
+.pick {
+  position: absolute;
+  z-index: 1;
+  top: 0.75rem;
+  left: 0.85rem;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+/* A ticked line: tinted like the open one, without its line. */
+.item.picked a {
+  background: var(--open);
+}
+
+/* The bar of the ticked messages, in place of the list's head. */
+.bulk-bar {
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.45rem 0.6rem 0.45rem 0.85rem;
+}
+
+.bulk-bar > input {
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.list-head .bulk-count {
+  margin-right: auto;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.list-head .bulk-actions {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 1rem;
+}
+
+.bulk-actions button {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.45rem;
+}
+
+.bulk-actions select {
+  max-width: 8.5rem;
+}
+
+.bulk-actions button > .icon.filled {
+  color: var(--star);
+}
+
+.bulk-clear {
+  display: inline-flex;
+  padding: 0.25rem;
+  border-color: transparent;
+  background: none;
 }
 
 .from,

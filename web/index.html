@@ -214,7 +214,7 @@
 
   <section id="list-pane" data-testid="message-list-pane" class="list-pane" aria-label="Messages" data-i18n-label="list.label">
     <!-- The shown mailbox; it stays on top while the list scrolls. -->
-    <div class="list-head">
+    <div id="list-head" class="list-head">
       <h2 id="list-title" data-testid="message-list-title"></h2>
       <!-- Only with search results: look in the whole message, or only in
            who sent it (app.js turns each word into from:word). -->
@@ -228,6 +228,27 @@
       <button id="empty-mailbox" data-testid="empty-mailbox-button" class="empty-mailbox" type="button" hidden>Empty</button>
       <!-- Only in a label: its name and colour, or delete it. -->
       <button id="edit-label" data-testid="edit-label-button" class="empty-mailbox" type="button" hidden>Edit label</button>
+    </div>
+    <!-- In place of the head while messages are ticked: what to do with
+         them all. The buttons are icons, their names in tooltips: the list
+         is narrow. -->
+    <div id="bulk-bar" data-testid="bulk-bar" class="list-head bulk-bar" role="toolbar" aria-label="Ticked messages" data-i18n-label="bulk.label" hidden>
+      <input id="select-all" data-testid="select-all-checkbox" type="checkbox" aria-label="Tick all" data-i18n-label="bulk.all" title="Tick all" data-i18n-title="bulk.all">
+      <span id="bulk-count" data-testid="bulk-count" class="bulk-count"></span>
+      <button id="bulk-clear" data-testid="bulk-clear-button" class="bulk-clear" type="button" aria-label="Untick all" data-i18n-label="bulk.clear" title="Untick all (Esc)" data-i18n-title="bulk.clearTitle"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+      <span class="bulk-actions">
+        <button id="bulk-seen" data-testid="bulk-seen-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-mail-open"/></svg></button>
+        <button id="bulk-star" data-testid="bulk-star-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>
+        <button id="bulk-labels" data-testid="bulk-labels-button" type="button" aria-haspopup="dialog" title="Labels" data-i18n-title="labels.button" aria-label="Labels" data-i18n-label="labels.button"><svg class="icon" aria-hidden="true"><use href="#i-label"/></svg></button>
+        <span class="select-icon" id="bulk-move-wrap">
+          <svg class="icon" aria-hidden="true"><use href="#i-move"/></svg>
+          <select id="bulk-move" data-testid="bulk-move-select" aria-label="Move to another mailbox" data-i18n-label="msg.moveLabel">
+            <option value="" data-i18n="msg.moveTo">Move to…</option>
+          </select>
+        </span>
+        <button id="bulk-delete" data-testid="bulk-delete-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
+        <button id="bulk-spam" data-testid="bulk-spam-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-spam"/></svg></button>
+      </span>
     </div>
     <ul id="messages" data-testid="message-list" class="messages"></ul>
     <p id="empty" data-testid="message-list-empty" class="muted center" hidden data-i18n="list.noMessages">No messages here.</p>

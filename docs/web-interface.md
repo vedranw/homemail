@@ -75,6 +75,21 @@ to the spam mailbox.
 
 Read and starred show at once and are undone if the mail server refuses.
 
+### Several at once
+
+Each line of the list has a tick box. Shift+click ticks every line between
+it and the one ticked before, and the box at the top ticks every line
+loaded so far. While anything is ticked, a bar takes the place of the
+list's head: mark read or unread, star or unstar, labels, Move to, Delete
+and Spam, for all of them in one go, and × or Escape unticks them. In the
+labels, a label only some of them have shows a dash; left so, it stays as
+it is on each. Move to and labels are there while the ticked messages are
+of one account. In Trash and Spam Delete deletes for good, after asking,
+and in Spam, Not spam takes them back to the inbox.
+
+A message that cannot be changed does not stop the others; it stays
+ticked, and a message at the bottom says why.
+
 ## Labels
 
 Under the server's own mailboxes come **Labels**: with Gmail its labels,

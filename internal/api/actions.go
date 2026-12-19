@@ -247,39 +247,50 @@ func (h *handler) openConnection(ctx context.Context, c *gin.Context, a *Account
 
 // actionError answers for an error from changing a message.
 func (h *handler) actionError(c *gin.Context, doing string, err error) {
+	status, code, msg, known := actionFailure(err)
+	if !known {
+		h.internalError(c, doing, err)
+		return
+	}
+	if code == "message_gone" || code == "renumbered" {
+		h.log.Warn(doing, "err", err)
+	}
+	abortWithCode(c, status, code, msg, nil)
+}
+
+// actionFailure says how to answer an error from changing a message: the
+// HTTP status, the code and the text for the client. known is false for
+// any other error, an internal one, whose details stay in the log.
+func actionFailure(err error) (status int, code, msg string, known bool) {
 	switch {
 	case errors.Is(err, actions.ErrNoSuchMailbox):
 		// The client named a mailbox that is not there: its mistake, 400.
-		abortWithCode(c, http.StatusBadRequest, "no_such_mailbox", actions.ErrNoSuchMailbox.Error(), nil)
+		return http.StatusBadRequest, "no_such_mailbox", actions.ErrNoSuchMailbox.Error(), true
 	case errors.Is(err, actions.ErrAlreadyThere):
-		abortWithCode(c, http.StatusConflict, "already_there", actions.ErrAlreadyThere.Error(), nil)
+		return http.StatusConflict, "already_there", actions.ErrAlreadyThere.Error(), true
 	case errors.Is(err, actions.ErrNoTrash):
-		abortWithCode(c, http.StatusConflict, "no_trash", actions.ErrNoTrash.Error(), nil)
+		return http.StatusConflict, "no_trash", actions.ErrNoTrash.Error(), true
 	case errors.Is(err, actions.ErrNotTrash):
-		abortWithCode(c, http.StatusConflict, "not_trash", actions.ErrNotTrash.Error(), nil)
+		return http.StatusConflict, "not_trash", actions.ErrNotTrash.Error(), true
 	case errors.Is(err, actions.ErrInvalidLabel):
 		// The reason (empty, too long, ...) is in err; the code says enough.
-		abortWithCode(c, http.StatusBadRequest, "invalid_label_name", err.Error(), nil)
+		return http.StatusBadRequest, "invalid_label_name", err.Error(), true
 	case errors.Is(err, actions.ErrLabelExists):
-		abortWithCode(c, http.StatusConflict, "label_exists", actions.ErrLabelExists.Error(), nil)
+		return http.StatusConflict, "label_exists", actions.ErrLabelExists.Error(), true
 	case errors.Is(err, actions.ErrNotLabel):
-		abortWithCode(c, http.StatusConflict, "not_a_label", actions.ErrNotLabel.Error(), nil)
+		return http.StatusConflict, "not_a_label", actions.ErrNotLabel.Error(), true
 	case errors.Is(err, actions.ErrHasSublabels):
-		abortWithCode(c, http.StatusConflict, "has_sublabels", actions.ErrHasSublabels.Error(), nil)
+		return http.StatusConflict, "has_sublabels", actions.ErrHasSublabels.Error(), true
 	case errors.Is(err, actions.ErrLastCopy):
-		abortWithCode(c, http.StatusConflict, "last_copy", actions.ErrLastCopy.Error(), nil)
-	case errors.Is(err, imap.ErrUIDValidityChanged), errors.Is(err, imap.ErrMessageGone):
+		return http.StatusConflict, "last_copy", actions.ErrLastCopy.Error(), true
+	case errors.Is(err, imap.ErrUIDValidityChanged):
 		// The local copy is behind the server. 409 Conflict, with the
 		// library's own message, which says to run sync and holds no details.
-		h.log.Warn(doing, "err", err)
-		code, msg := "message_gone", imap.ErrMessageGone.Error()
-		if errors.Is(err, imap.ErrUIDValidityChanged) {
-			code, msg = "renumbered", imap.ErrUIDValidityChanged.Error()
-		}
-		abortWithCode(c, http.StatusConflict, code, msg, nil)
+		return http.StatusConflict, "renumbered", imap.ErrUIDValidityChanged.Error(), true
+	case errors.Is(err, imap.ErrMessageGone):
+		return http.StatusConflict, "message_gone", imap.ErrMessageGone.Error(), true
 	case errors.Is(err, store.ErrNotFound):
-		abortWithCode(c, http.StatusNotFound, "message_not_found", "message not found", nil)
-	default:
-		h.internalError(c, doing, err)
+		return http.StatusNotFound, "message_not_found", "message not found", true
 	}
+	return http.StatusInternalServerError, "internal_error", "internal error", false
 }

@@ -450,6 +450,30 @@ func Labels(copies []MessageRef) []int64 {
 	return labels
 }
 
+// AccountsOf returns the account of each of the messages with the given
+// ids, by message id. An id with no message is left out.
+func (s *Store) AccountsOf(ctx context.Context, ids []int64) (map[int64]int64, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT m.id, b.account_id FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id
+		WHERE m.id = ANY ($1)`, ids)
+	if err != nil {
+		return nil, fmt.Errorf("accounts of messages: %w", err)
+	}
+	defer rows.Close()
+	accounts := make(map[int64]int64, len(ids))
+	for rows.Next() {
+		var id, account int64
+		if err := rows.Scan(&id, &account); err != nil {
+			return nil, fmt.Errorf("accounts of messages: %w", err)
+		}
+		accounts[id] = account
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("accounts of messages: %w", err)
+	}
+	return accounts, nil
+}
+
 // GetRaw returns the original bytes of a stored message, or ErrNotFound.
 // GetMessage leaves them out because they can be large.
 func (s *Store) GetRaw(ctx context.Context, id int64) ([]byte, error) {
