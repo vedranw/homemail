@@ -5,9 +5,10 @@
 #   ./update.sh
 #
 # It gets the new image first and stops there if there is none. Otherwise
-# it backs up the database with backup.sh, if there is one in the folder,
-# starts the new version, which migrates the database, and waits until it
-# answers.
+# it starts the new version, which migrates the database, and waits until
+# it answers. With UPDATE_BACKUP=true in .env it first backs up the
+# database with backup.sh from the folder; by default it does not, since
+# that takes a while and a nightly backup usually exists anyway.
 #
 # The Update button of the web interface starts it too: install-updater.sh
 # sets up a systemd unit that runs it when HomeMail leaves a request in
@@ -46,6 +47,7 @@ env_value() {
 }
 
 pin=$(env_value HOMEMAIL_VERSION)
+backup=$(env_value UPDATE_BACKUP)
 host=$(env_value HOMEMAIL_BIND)
 port=$(env_value HOMEMAIL_PORT)
 image="$(env_value HOMEMAIL_IMAGE)"
@@ -75,13 +77,15 @@ if [ "$new_image" = "$old_image" ]; then
   exit 0
 fi
 
-step=backup
-status running
-if [ -x ./backup.sh ]; then
-  say "Backing up the database first"
-  ./backup.sh
-else
-  say "No backup.sh here: going on without a backup"
+if [ "$backup" = "true" ]; then
+  step=backup
+  status running
+  if [ -x ./backup.sh ]; then
+    say "Backing up the database first"
+    ./backup.sh
+  else
+    say "UPDATE_BACKUP=true, but no backup.sh here: going on without a backup"
+  fi
 fi
 
 step=restart
@@ -114,8 +118,9 @@ trap - ERR
 status failed "" "the new version did not start: see docker compose logs homemail"
 cat <<EOF
 
-The new version did not start. The backup from just now is in place.
+The new version did not start.
 To go back: HOMEMAIL_VERSION=<the old version, e.g. 0.4.2> in .env, then
-docker compose up -d (and restore the backup if the database was migrated).
+docker compose up -d (and restore the last backup if the database was
+migrated).
 EOF
 exit 1

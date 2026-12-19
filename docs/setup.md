@@ -105,11 +105,12 @@ turns that off.
 updater. HomeMail cannot replace itself from inside its container, and
 the power to would be power over the whole machine; instead it leaves a
 request in the folder `update/`, which it shares with the machine, and a
-systemd unit there runs `update.sh` as you: it gets the new image, backs up
-the database with a `backup.sh` of your own if the folder has one (the
-commands under Backing up, below, say),
-starts the new version and waits until it answers, writing how far it got
-for the dialog. The worst a request can do is install the newest release.
+systemd unit there runs `update.sh` as you: it gets the new image, starts
+the new version and waits until it answers, writing how far it got for the
+dialog. With `UPDATE_BACKUP=true` in `.env` it first backs up the database
+with a `backup.sh` of your own in the folder (the commands under Backing
+up, below, say); by default it does not, as that takes a while and a
+nightly backup does the same. The worst a request can do is install the newest release.
 To set it up, once, in the folder of `docker-compose.yml`:
 
 ```
@@ -307,6 +308,7 @@ Passwords are never printed: the configuration masks them when shown.
 | `HOMEMAIL_VERSION`, `HOMEMAIL_IMAGE` | `latest`, `ghcr.io/vedranw/homemail` | Used by `docker-compose.yml`: which release runs (`0.5` takes only its fixes), and from which registry |
 | `UPDATE_CHECK` | `true` | Let the server ask GitHub whether a newer release is out, for the admin's Updates dialog; `false` never asks |
 | `UPDATE_DIR` | `/update` in Docker | The folder shared with the machine's updater, for the Update button (see [On a home server](#on-a-home-server)) |
+| `UPDATE_BACKUP` | `false` | Used by `update.sh`: `true` runs `./backup.sh` before starting a new version |
 | `WEB_DIR` | | Read the web interface from this folder instead of the built-in copy (development) |
 | `TEST_DATABASE_URL` | | Database for the integration tests, see [Development](development.md) |
 
