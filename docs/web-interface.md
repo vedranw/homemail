@@ -10,12 +10,14 @@ see [Reaching it from your phone](setup.md#reaching-it-from-your-phone).
 
 ## Reading mail
 
-- **Mailboxes** are on the left, named and ordered by their role as in Gmail
-  (Inbox, Starred, Important, Sent, Drafts, All Mail, Spam, Trash, then your
-  labels), with unread counts. With more than one account, each account's
-  mailboxes come under its name; a click on the name folds them away, and
-  then the name shows the new mail in its inbox. This browser remembers
-  which accounts are folded.
+- **Mailboxes** are on the left, named and ordered by their role as in Gmail,
+  whatever the server calls them, with unread counts. Starred and Important
+  hang under Inbox, joined to it by a line; Sent and Drafts under Outgoing
+  mail, which a click folds away. All Mail, Spam, Trash and then your labels
+  follow. With more than one account, each account's mailboxes come under
+  its name; a click on the name folds them away, and then the name shows the
+  new mail in its inbox. This browser remembers what is folded. On a phone
+  the mailboxes are a row to swipe, without the tree.
 - **The list** is in the middle. An arrow tells mail received (↙) from mail
   you sent (↗), which shows whom it went to; All Mail holds both. It loads
   the next 50 messages by itself as you scroll near its end, and at the end

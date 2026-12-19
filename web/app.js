@@ -439,19 +439,99 @@ function showNav() {
     if (own.length === 0) {
       continue; // not synced yet: nothing to put a label on
     }
-    items.push(...own.filter((m) => m.role).map(navItem));
+    items.push(...serverItems(a.id, own.filter((m) => m.role)));
     items.push(labelsHeading(a.id));
     items.push(...own.filter((m) => !m.role).map(navItem));
   }
   $("mailbox-nav").replaceChildren(...items);
 }
 
-// navItem is one mailbox in the list of mailboxes.
-function navItem(m) {
+// The server's own mailboxes are drawn as a small tree: Starred and
+// Important under the Inbox, Sent and Drafts under Outgoing mail, which
+// folds them away. The others (All Mail, Spam, Trash, ...) follow.
+const underInbox = ["flagged", "important"];
+const outgoing = ["sent", "drafts"];
+
+// serverItems are the items of an account's mailboxes with a role, which
+// sortMailboxes has put in roleOrder.
+function serverItems(account, boxes) {
+  const of = (roles) => boxes.filter((m) => roles.includes(m.role));
+  const items = [...of(["inbox"]).map((m) => navItem(m)), ...branch(of(underInbox))];
+  const out = of(outgoing);
+  if (out.length > 0) {
+    const open = !foldedGroups.has(groupKey(account, "outgoing"));
+    items.push(groupHeading(account, "outgoing", out, open));
+    // Folded, they are only hidden: on a phone, where there are no groups,
+    // they still show.
+    items.push(...branch(out, open ? "" : "folded"));
+  }
+  items.push(...boxes.filter((m) => !["inbox", ...underInbox, ...outgoing].includes(m.role)).map((m) => navItem(m)));
+  return items;
+}
+
+// branch draws mailboxes as the children of the item above them, joined to
+// it by a line; the last one ends the line.
+function branch(boxes, extraClass = "") {
+  return boxes.map((m, i) => navItem(m, `nav-branch${i === boxes.length - 1 ? " last" : ""}${extraClass ? ` ${extraClass}` : ""}`));
+}
+
+// Which groups are folded is remembered in this browser, as account:group.
+const foldedGroups = new Set(readFoldedGroups());
+
+function readFoldedGroups() {
+  try {
+    const keys = JSON.parse(localStorage.getItem("foldedGroups") ?? "[]");
+    return Array.isArray(keys) ? keys.filter((k) => typeof k === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function groupKey(account, group) {
+  return `${account}:${group}`;
+}
+
+function toggleGroup(key) {
+  if (!foldedGroups.delete(key)) {
+    foldedGroups.add(key);
+  }
+  try {
+    localStorage.setItem("foldedGroups", JSON.stringify([...foldedGroups]));
+  } catch {
+    // Storage blocked: folded until the page is closed.
+  }
+  showNav();
+}
+
+// groupHeading is the name of a group of mailboxes, a button that folds
+// them. Folded, it is marked when the mailbox shown is one of them.
+function groupHeading(account, group, boxes, open) {
+  const key = groupKey(account, group);
+  const shown = !open && !state.page && boxes.some((m) => m.id === state.mailbox?.id);
+  const button = el(
+    "button",
+    {
+      type: "button",
+      class: shown ? "nav-item nav-group active" : "nav-item nav-group",
+      "data-testid": `mailbox-group-${group}`,
+      onclick: () => toggleGroup(key),
+    },
+    icon("chevron-down", "nav-fold"),
+    el("span", { class: "nav-name" }, t(`mailbox.group.${group}`)),
+  );
+  button.setAttribute("aria-expanded", String(open));
+  const li = el("li", { class: "nav-group-item" }, button);
+  li.dataset.account = String(account);
+  return li;
+}
+
+// navItem is one mailbox in the list of mailboxes; extraClass places it in
+// the tree (see branch).
+function navItem(m, extraClass = "") {
   const active = !state.page && m.id === state.mailbox?.id;
   const li = el(
     "li",
-    {},
+    extraClass ? { class: extraClass } : {},
     el(
       "a",
       { class: active ? "nav-item active" : "nav-item", href: `#/mailbox/${m.id}`, "data-testid": "mailbox-item", "data-role": m.role || "" },

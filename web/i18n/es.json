@@ -41,6 +41,7 @@
   "mailbox.archive": "Archivo",
   "mailbox.junk": "Spam",
   "mailbox.trash": "Papelera",
+  "mailbox.group.outgoing": "Correo saliente",
   "list.label": "Mensajes",
   "list.search": "Búsqueda",
   "list.found": "{count} encontrados",

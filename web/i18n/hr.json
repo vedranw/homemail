@@ -42,6 +42,7 @@
   "mailbox.archive": "Arhiva",
   "mailbox.junk": "Spam",
   "mailbox.trash": "Otpad",
+  "mailbox.group.outgoing": "Odlazna pošta",
   "list.label": "Poruke",
   "list.search": "Pretraga",
   "list.found": "Pronađeno: {count}",
