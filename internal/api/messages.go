@@ -21,7 +21,8 @@ const (
 // listMessages answers GET /api/mailboxes/:id/messages?limit=50&cursor=...
 // with one page of message summaries, newest first. With ?archived=1, of
 // All Mail only, only the archived ones: those in no inbox, Sent, Drafts,
-// Spam or Trash, which Gmail shows in no mailbox of their own. If there are more,
+// Spam or Trash, which Gmail shows in no mailbox of their own. With
+// ?outgoing=1, of Sent only, those of Drafts too. If there are more,
 // next_cursor is the value to send as cursor for the next page. end_cursor
 // is the same place, also on the last page, for after older messages have
 // been fetched from the server (see fetchOlder).
@@ -35,13 +36,13 @@ func (h *handler) listMessages(c *gin.Context) {
 		return
 	}
 
-	archived := false
-	if v := c.Query("archived"); v != "" {
-		var err error
-		if archived, err = strconv.ParseBool(v); err != nil {
-			abortWithError(c, http.StatusBadRequest, "archived must be 0 or 1")
-			return
-		}
+	archived, ok := boolParam(c, "archived")
+	if !ok {
+		return
+	}
+	outgoing, ok := boolParam(c, "outgoing")
+	if !ok {
+		return
 	}
 
 	ctx := c.Request.Context()
@@ -50,12 +51,20 @@ func (h *handler) listMessages(c *gin.Context) {
 		return
 	}
 	list := h.db.ListMessages
-	if archived {
-		if mb.Role != "all" {
-			abortWithError(c, http.StatusBadRequest, "archived is for All Mail only")
-			return
-		}
+	switch {
+	case archived && outgoing:
+		abortWithError(c, http.StatusBadRequest, "archived or outgoing, not both")
+		return
+	case archived && mb.Role != "all":
+		abortWithError(c, http.StatusBadRequest, "archived is for All Mail only")
+		return
+	case outgoing && mb.Role != "sent":
+		abortWithError(c, http.StatusBadRequest, "outgoing is for Sent only")
+		return
+	case archived:
 		list = h.db.ListArchived
+	case outgoing:
+		list = h.db.ListOutgoing
 	}
 
 	// Ask for one message more than the page holds: if it comes back, there
@@ -84,6 +93,21 @@ func (h *handler) listMessages(c *gin.Context) {
 		resp.Messages = append(resp.Messages, toMessageSummaryDTO(m, a.Self))
 	}
 	c.JSON(http.StatusOK, resp)
+}
+
+// boolParam reads the query parameter name as 0 or 1 (false if it is not
+// there). On bad input it answers 400 itself and returns false as ok.
+func boolParam(c *gin.Context, name string) (on, ok bool) {
+	v := c.Query(name)
+	if v == "" {
+		return false, true
+	}
+	on, err := strconv.ParseBool(v)
+	if err != nil {
+		abortWithError(c, http.StatusBadRequest, name+" must be 0 or 1")
+		return false, false
+	}
+	return on, true
 }
 
 // pageParams reads ?limit= (default 50) and ?cursor= of a route that answers

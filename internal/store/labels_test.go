@@ -451,3 +451,61 @@ func TestListArchived(t *testing.T) {
 		t.Errorf("pages %d + %d, then %q", len(page), len(rest), rest[0].Subject)
 	}
 }
+
+func TestListOutgoing(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	mailbox := func(account int64, name, role string) Mailbox {
+		t.Helper()
+		mb, err := s.UpsertMailbox(ctx, account, name)
+		if err == nil {
+			err = s.SetMailboxRole(ctx, account, name, role)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mb
+	}
+	me, err := s.UpsertAccount(ctx, "me@example.com", "imap.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.UpsertAccount(ctx, "other@example.com", "imap.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := mailbox(me, "Sent", "sent")
+	drafts := mailbox(me, "Drafts", "drafts")
+	inbox := mailbox(me, "INBOX", "inbox")
+	theirs := mailbox(other, "Drafts", "drafts")
+
+	day := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	save := func(mb Mailbox, uid uint32, subject string, hour int) {
+		t.Helper()
+		msg := &mail.Message{MessageID: fmt.Sprintf("%s@x", subject), Subject: subject, Date: day.Add(time.Duration(hour) * time.Hour)}
+		if _, err := s.SaveMessage(ctx, mb.ID, uid, []byte("x"), nil, msg, ServerFacts{Size: 100, Date: msg.Date}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(sent, 1, "sent early", 1)
+	save(drafts, 1, "draft", 2)
+	save(sent, 2, "sent late", 3)
+	save(inbox, 1, "received", 4)
+	save(theirs, 1, "their draft", 5)
+
+	list, err := s.ListOutgoing(ctx, sent.ID, 10, Cursor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range list {
+		got = append(got, m.Subject)
+	}
+	if want := []string{"sent late", "draft", "sent early"}; !slices.Equal(got, want) {
+		t.Errorf("outgoing = %q, want %q", got, want)
+	}
+	rest, err := s.ListOutgoing(ctx, sent.ID, 10, list[0].Cursor())
+	if err != nil || len(rest) != 2 {
+		t.Errorf("after the first: %d, %v; want 2", len(rest), err)
+	}
+}

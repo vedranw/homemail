@@ -36,6 +36,7 @@ type Store interface {
 	SetMailboxColor(ctx context.Context, id int64, color string) error
 	ListMessages(ctx context.Context, mailboxID int64, limit int, after store.Cursor) ([]store.MessageSummary, error)
 	ListArchived(ctx context.Context, mailboxID int64, limit int, after store.Cursor) ([]store.MessageSummary, error)
+	ListOutgoing(ctx context.Context, mailboxID int64, limit int, after store.Cursor) ([]store.MessageSummary, error)
 	Search(ctx context.Context, accountIDs []int64, q search.Query, limit int, after store.Cursor) ([]store.SearchResult, error)
 	GetMessage(ctx context.Context, id int64) (*store.StoredMessage, error)
 	LabelsOf(ctx context.Context, id int64) ([]int64, error)

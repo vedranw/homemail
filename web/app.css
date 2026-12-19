@@ -975,29 +975,6 @@ body.dragging-account * {
   border-top: 1.5px solid var(--tree);
 }
 
-/* The name of a group, Outgoing mail: a mailbox's row with an arrow for an
-   icon, and a click folds the group. */
-.nav-group {
-  width: calc(100% - 1rem);
-  border: none;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.nav-group > .icon {
-  margin: 0; /* as in a mailbox's row, not as in a button */
-}
-
-.nav-group[aria-expanded="false"] .nav-fold {
-  transform: rotate(-90deg);
-}
-
-#mailbox-nav .nav-branch.folded {
-  display: none;
-}
-
 /* A mailbox's icon: quiet, and in the accent colour when it is shown. */
 .nav-item > .icon {
   color: var(--muted);
@@ -2360,23 +2337,16 @@ button.news-unsub {
     border-radius: 999px;
   }
 
-  /* In the row of chips there is no tree: every mailbox is a chip, and a
-     group cannot be folded away. */
+  /* In the row of chips there is no tree: every mailbox is a chip. */
   #mailbox-nav .nav-branch > .nav-item {
     margin-left: 0.15rem;
     padding-left: 0.75rem;
   }
 
   #mailbox-nav .nav-branch::before,
-  #mailbox-nav .nav-branch::after,
-  .nav-group-item {
+  #mailbox-nav .nav-branch::after {
     display: none;
   }
-
-  #mailbox-nav .nav-branch.folded {
-    display: list-item;
-  }
-
   body.reading .nav {
     display: none;
   }

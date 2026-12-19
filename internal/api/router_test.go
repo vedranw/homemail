@@ -59,6 +59,7 @@ type fakeStore struct {
 	messages    []store.MessageSummary
 	messagesErr error
 	gotArchived bool // ListArchived was asked, not ListMessages
+	gotOutgoing bool // ListOutgoing was asked
 
 	found       []store.SearchResult // Search
 	gotSearch   search.Query         // what Search was asked
@@ -400,6 +401,11 @@ func (f *fakeStore) SetAttachmentContent(_ context.Context, _ int64, index int, 
 func (f *fakeStore) ListMessages(_ context.Context, _ int64, limit int, after store.Cursor) ([]store.MessageSummary, error) {
 	f.gotLimit, f.gotAfter = limit, after
 	return f.messages, f.messagesErr
+}
+
+func (f *fakeStore) ListOutgoing(ctx context.Context, id int64, limit int, after store.Cursor) ([]store.MessageSummary, error) {
+	f.gotOutgoing = true
+	return f.ListMessages(ctx, id, limit, after)
 }
 
 func (f *fakeStore) ListArchived(ctx context.Context, id int64, limit int, after store.Cursor) ([]store.MessageSummary, error) {

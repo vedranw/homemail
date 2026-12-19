@@ -13,14 +13,15 @@ see [Reaching it from your phone](setup.md#reaching-it-from-your-phone).
 - **Mailboxes** are on the left, named and ordered by their role as in Gmail,
   whatever the server calls them, with unread counts. Starred and Important
   hang under Inbox, joined to it by a line; Sent and Drafts under Outgoing
-  mail, which a click folds away. Archive, All Mail, Spam, Trash and then
-  your labels follow. Gmail has no mailbox for archived mail; its Archive
-  here is All Mail without what is also in the inbox, Sent, Drafts, Spam or
-  Trash. On a server that marks no mailbox for archiving, the one named
-  Archive is taken for it. With more than one account, each account's mailboxes come under
-  its name; a click on the name folds them away, and then the name shows the
-  new mail in its inbox. This browser remembers what is folded. On a phone
-  the mailboxes are a row to swipe, without the tree.
+  mail, which lists both in one, newest first. Archive, All Mail, Spam, Trash
+  and then your labels follow. Gmail has no mailbox for archived mail; its
+  Archive here is All Mail without what is also in the inbox, Sent, Drafts,
+  Spam or Trash. On a server that marks no mailbox for archiving, the one
+  named Archive is taken for it. With more than one account, each account's
+  mailboxes come under its name; a click on the name folds them away, and then
+  the name shows the new mail in its inbox. This browser remembers which
+  accounts are folded. On a phone the mailboxes are a row to swipe, without
+  the tree.
 - **The list** is in the middle. An arrow tells mail received (↙) from mail
   you sent (↗), which shows whom it went to; All Mail holds both. It loads
   the next 50 messages by itself as you scroll near its end, and at the end

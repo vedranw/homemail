@@ -207,7 +207,23 @@ func (s *Store) saveMessage(ctx context.Context, mailboxID int64, uid uint32, ra
 // Unlike LIMIT/OFFSET, this does not skip or repeat messages when new mail
 // arrives between two pages, and a deep page costs as little as the first.
 func (s *Store) ListMessages(ctx context.Context, mailboxID int64, limit int, after Cursor) ([]MessageSummary, error) {
-	return s.listMessages(ctx, mailboxID, limit, after, "")
+	return s.listMessages(ctx, mailboxID, limit, after, thisMailbox, "")
+}
+
+// thisMailbox keeps the messages of the mailbox $1, and withDrafts those
+// of it and of the Drafts of its account.
+const (
+	thisMailbox = `mailbox_id = $1`
+	withDrafts  = `mailbox_id IN ($1, (
+		    SELECT d.id FROM mailboxes d JOIN mailboxes s ON s.account_id = d.account_id
+		    WHERE s.id = $1 AND d.role = 'drafts' LIMIT 1))`
+)
+
+// ListOutgoing lists like ListMessages the messages of the mailbox, Sent,
+// together with those of its account's Drafts: all the mail of the user's
+// own, sent or not yet, in one list.
+func (s *Store) ListOutgoing(ctx context.Context, mailboxID int64, limit int, after Cursor) ([]MessageSummary, error) {
+	return s.listMessages(ctx, mailboxID, limit, after, withDrafts, "")
 }
 
 // notElsewhere keeps the messages of a mailbox that have no copy (see
@@ -227,11 +243,12 @@ const notElsewhere = `
 // are nowhere else but in labels: with Gmail's All Mail, the archived ones,
 // which Gmail shows in no mailbox of their own.
 func (s *Store) ListArchived(ctx context.Context, mailboxID int64, limit int, after Cursor) ([]MessageSummary, error) {
-	return s.listMessages(ctx, mailboxID, limit, after, notElsewhere)
+	return s.listMessages(ctx, mailboxID, limit, after, thisMailbox, notElsewhere)
 }
 
-// listMessages is ListMessages, with more conditions on the messages m.
-func (s *Store) listMessages(ctx context.Context, mailboxID int64, limit int, after Cursor, where string) ([]MessageSummary, error) {
+// listMessages is ListMessages of the mailboxes in says (thisMailbox or
+// withDrafts), with more conditions on the messages m.
+func (s *Store) listMessages(ctx context.Context, mailboxID int64, limit int, after Cursor, in, where string) ([]MessageSummary, error) {
 	if limit <= 0 {
 		return nil, fmt.Errorf("list messages: invalid limit %d", limit)
 	}
@@ -246,7 +263,7 @@ func (s *Store) listMessages(ctx context.Context, mailboxID int64, limit int, af
 		           WHERE mb.id = m.mailbox_id AND r.message_id = m.message_id),
 		       ` + labelsColumn("m") + `
 		FROM messages m
-		WHERE mailbox_id = $1 AND NOT from_search` + where
+		WHERE ` + in + ` AND NOT from_search` + where
 	args := []any{mailboxID, limit}
 	if after.ID != 0 {
 		var sentAt *time.Time // nil becomes NULL, which COALESCE turns into -infinity

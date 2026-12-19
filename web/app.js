@@ -297,13 +297,14 @@ function formatSize(bytes) {
 // Mailboxes are named and ordered by their role, as Gmail does, whatever the
 // server calls them ("[Gmail]/Spam", "Junk E-mail", ...). Mailboxes without a
 // role (your own labels) follow, by name.
-const roleOrder = ["inbox", "flagged", "important", "sent", "drafts", "archive", "all", "junk", "trash"];
+const roleOrder = ["inbox", "flagged", "important", "outgoing", "sent", "drafts", "archive", "all", "junk", "trash"];
 const roleNames = new Set(roleOrder); // each has its name in i18n: mailbox.<role>
 
 // Each kind of mailbox has the usual sign; your own labels and folders a
 // folder.
 const roleIcons = {
   inbox: "inbox",
+  outgoing: "outbox",
   flagged: "star",
   important: "important",
   sent: "send",
@@ -408,7 +409,10 @@ async function loadMailboxes() {
   // One request per account, all at once. Each mailbox learns its account.
   const lists = await Promise.all(state.accounts.map((a) => api(`/api/mailboxes?account=${a.id}`)));
   state.mailboxes = state.accounts.flatMap((a, i) =>
-    sortMailboxes([...lists[i].mailboxes, ...archiveView(lists[i].mailboxes)]).map((m) => ({ ...m, account: a.id })),
+    sortMailboxes([...lists[i].mailboxes, ...outgoingView(lists[i].mailboxes), ...archiveView(lists[i].mailboxes)]).map((m) => ({
+      ...m,
+      account: a.id,
+    })),
   );
   if (state.mailbox) {
     state.mailbox = state.mailboxes.find((m) => m.id === state.mailbox.id) ?? state.mailbox;
@@ -423,21 +427,36 @@ async function loadMailboxes() {
 
 const refreshCounts = loadMailboxes;
 
+// Two mailboxes of the list are views of others: they are listed from
+// their source mailbox, with a parameter (view) that says which messages,
+// under the negative of its id, which no mailbox has, and count nothing of
+// their own. names are the mailboxes whose sync changes them.
+
+// outgoingView is Outgoing mail, for an account with Sent and Drafts: the
+// two in one list, from Sent with ?outgoing=1.
+function outgoingView(boxes) {
+  const sent = boxes.find((m) => m.role === "sent");
+  const drafts = boxes.find((m) => m.role === "drafts");
+  if (!sent || !drafts) {
+    return [];
+  }
+  return [{ ...sent, id: -sent.id, role: "outgoing", source: sent.id, view: "outgoing", names: [sent.name, drafts.name], unread: 0 }];
+}
+
 // archiveView is, for an account with All Mail and no Archive (Gmail), an
 // Archive of its own: All Mail without what is also in the inbox, Sent,
 // Drafts, Spam or Trash, which is the mail Gmail calls archived and shows
-// in no mailbox. It is listed from All Mail (source), under the negative of
-// that id, which no mailbox has; it counts nothing of its own.
+// in no mailbox.
 function archiveView(boxes) {
   const all = boxes.find((m) => m.role === "all");
   if (!all || boxes.some((m) => m.role === "archive")) {
     return [];
   }
-  return [{ ...all, id: -all.id, role: "archive", source: all.id, unread: 0 }];
+  return [{ ...all, id: -all.id, role: "archive", source: all.id, view: "archived", names: [all.name], unread: 0 }];
 }
 
-// sourceOf is the mailbox whose messages a mailbox of the list shows: All
-// Mail for the Archive of archiveView, itself for the others.
+// sourceOf is the mailbox whose messages a mailbox of the list shows: Sent
+// or All Mail for the views above, itself for the others.
 function sourceOf(mb) {
   return mb.source ?? mb.id;
 }
@@ -475,73 +494,21 @@ const outgoing = ["sent", "drafts"];
 // sortMailboxes has put in roleOrder.
 function serverItems(account, boxes) {
   const of = (roles) => boxes.filter((m) => roles.includes(m.role));
-  const items = [...of(["inbox"]).map((m) => navItem(m)), ...branch(of(underInbox))];
-  const out = of(outgoing);
-  if (out.length > 0) {
-    const open = !foldedGroups.has(groupKey(account, "outgoing"));
-    items.push(groupHeading(account, "outgoing", out, open));
-    // Folded, they are only hidden: on a phone, where there are no groups,
-    // they still show.
-    items.push(...branch(out, open ? "" : "folded"));
-  }
-  items.push(...boxes.filter((m) => !["inbox", ...underInbox, ...outgoing].includes(m.role)).map((m) => navItem(m)));
-  return items;
+  const out = of(["outgoing"]); // Sent and Drafts in one, see outgoingView
+  return [
+    ...of(["inbox"]).map((m) => navItem(m)),
+    ...branch(of(underInbox)),
+    ...out.map((m) => navItem(m)),
+    // Under Outgoing mail; without it, on their own.
+    ...(out.length > 0 ? branch(of(outgoing)) : of(outgoing).map((m) => navItem(m))),
+    ...boxes.filter((m) => !["inbox", "outgoing", ...underInbox, ...outgoing].includes(m.role)).map((m) => navItem(m)),
+  ];
 }
 
 // branch draws mailboxes as the children of the item above them, joined to
 // it by a line; the last one ends the line.
-function branch(boxes, extraClass = "") {
-  return boxes.map((m, i) => navItem(m, `nav-branch${i === boxes.length - 1 ? " last" : ""}${extraClass ? ` ${extraClass}` : ""}`));
-}
-
-// Which groups are folded is remembered in this browser, as account:group.
-const foldedGroups = new Set(readFoldedGroups());
-
-function readFoldedGroups() {
-  try {
-    const keys = JSON.parse(localStorage.getItem("foldedGroups") ?? "[]");
-    return Array.isArray(keys) ? keys.filter((k) => typeof k === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function groupKey(account, group) {
-  return `${account}:${group}`;
-}
-
-function toggleGroup(key) {
-  if (!foldedGroups.delete(key)) {
-    foldedGroups.add(key);
-  }
-  try {
-    localStorage.setItem("foldedGroups", JSON.stringify([...foldedGroups]));
-  } catch {
-    // Storage blocked: folded until the page is closed.
-  }
-  showNav();
-}
-
-// groupHeading is the name of a group of mailboxes, a button that folds
-// them. Folded, it is marked when the mailbox shown is one of them.
-function groupHeading(account, group, boxes, open) {
-  const key = groupKey(account, group);
-  const shown = !open && !state.page && boxes.some((m) => m.id === state.mailbox?.id);
-  const button = el(
-    "button",
-    {
-      type: "button",
-      class: shown ? "nav-item nav-group active" : "nav-item nav-group",
-      "data-testid": `mailbox-group-${group}`,
-      onclick: () => toggleGroup(key),
-    },
-    icon("chevron-down", "nav-fold"),
-    el("span", { class: "nav-name" }, t(`mailbox.group.${group}`)),
-  );
-  button.setAttribute("aria-expanded", String(open));
-  const li = el("li", { class: "nav-group-item" }, button);
-  li.dataset.account = String(account);
-  return li;
+function branch(boxes) {
+  return boxes.map((m, i) => navItem(m, i === boxes.length - 1 ? "nav-branch last" : "nav-branch"));
 }
 
 // navItem is one mailbox in the list of mailboxes; extraClass places it in
@@ -923,8 +890,8 @@ async function loadMore() {
     if (state.nextCursor) {
       params.set("cursor", state.nextCursor);
     }
-    if (state.mailbox?.source) {
-      params.set("archived", "1");
+    if (state.mailbox?.view) {
+      params.set(state.mailbox.view, "1");
     }
     let url = `/api/mailboxes/${state.mailbox && sourceOf(state.mailbox)}/messages?${params}`;
     if (state.search !== null) {
@@ -2758,7 +2725,8 @@ function listen() {
   source.addEventListener("mailbox", (event) => {
     const changed = JSON.parse(event.data);
     // Every account has an INBOX: the account says which one changed.
-    if (changed.account === state.mailbox?.account && changed.mailbox === state.mailbox?.name) {
+    const shown = state.mailbox?.names ?? [state.mailbox?.name];
+    if (changed.account === state.mailbox?.account && shown.includes(changed.mailbox)) {
       reloadList().catch(showError);
     } else {
       refreshCounts().catch(showError);
@@ -2867,7 +2835,7 @@ function route() {
     }
     return;
   }
-  // A negative id is an Archive made of All Mail (see archiveView).
+  // A negative id is a view of another mailbox (see outgoingView).
   const inMailbox = hash.match(/^#\/mailbox\/(-?\d+)(?:\/message\/(\d+))?$/);
   const old = hash.match(/^#\/message\/(\d+)$/);
 
@@ -2927,7 +2895,7 @@ function drawHome() {
   $("home-count").replaceChildren(...newMailText(newMail()));
   const items = [];
   let account = null;
-  // Not the Archive made of All Mail: it has no counts of its own.
+  // Not the views of other mailboxes: they have no counts of their own.
   for (const m of state.mailboxes.filter((b) => !b.source)) {
     if (manyAccounts() && m.account !== account) {
       account = m.account;

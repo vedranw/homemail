@@ -78,6 +78,19 @@ func TestListArchived(t *testing.T) {
 	}
 }
 
+func TestListOutgoing(t *testing.T) {
+	db := &fakeStore{mailRole: "sent"}
+	if rec := serve(t, db, http.MethodGet, "/api/mailboxes/3/messages?outgoing=1"); rec.Code != http.StatusOK || !db.gotOutgoing {
+		t.Errorf("status %d, outgoing %v; body %s", rec.Code, db.gotOutgoing, rec.Body)
+	}
+	for _, tt := range []struct{ role, query string }{{"inbox", "outgoing=1"}, {"sent", "outgoing=1&archived=1"}, {"sent", "outgoing=x"}} {
+		db := &fakeStore{mailRole: tt.role}
+		if rec := serve(t, db, http.MethodGet, "/api/mailboxes/3/messages?"+tt.query); rec.Code != http.StatusBadRequest || db.gotOutgoing {
+			t.Errorf("%s ?%s: status %d, want 400", tt.role, tt.query, rec.Code)
+		}
+	}
+}
+
 func TestListMessagesMarksOutgoing(t *testing.T) {
 	// The router's own address is me@example.com; case does not matter.
 	db := &fakeStore{messages: []store.MessageSummary{
