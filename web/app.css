@@ -37,6 +37,17 @@
   --on-danger: light-dark(#ffffff, #0f172a);
   --notice-bg: light-dark(#e5f1e6, #10302a);
   --notice-fg: light-dark(#1b5e33, #86efac);
+  /* The colours of labels: deep enough to read on the light frame, light
+     enough on the dark one. */
+  --label-red: light-dark(#dc2626, #f87171);
+  --label-orange: light-dark(#ea580c, #fb923c);
+  --label-yellow: light-dark(#ca8a04, #facc15);
+  --label-green: light-dark(#16a34a, #4ade80);
+  --label-teal: light-dark(#0d9488, #2dd4bf);
+  --label-blue: light-dark(#2563eb, #60a5fa);
+  --label-purple: light-dark(#9333ea, #c084fc);
+  --label-pink: light-dark(#db2777, #f472b6);
+  --label-gray: light-dark(#6b7280, #9ca3af);
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.4;
 }
@@ -874,6 +885,54 @@ body.dragging-account * {
 
 .nav-item.active > .icon {
   color: var(--accent);
+}
+
+/* A label's tag in its colour, also when its label is shown. */
+.icon.label-color,
+.nav-item.active > .icon.label-color,
+.list-head h2 > .icon.label-color {
+  color: var(--label);
+}
+
+.label-red { --label: var(--label-red); }
+.label-orange { --label: var(--label-orange); }
+.label-yellow { --label: var(--label-yellow); }
+.label-green { --label: var(--label-green); }
+.label-teal { --label: var(--label-teal); }
+.label-blue { --label: var(--label-blue); }
+.label-purple { --label: var(--label-purple); }
+.label-pink { --label: var(--label-pink); }
+.label-gray { --label: var(--label-gray); }
+
+/* "Labels" above an account's labels, quiet, with + for a new one. */
+.nav-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0.7rem 0.5rem 0.1rem;
+  padding: 0 0.2rem 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.nav-add {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
+
+.nav-add:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.nav-add > .icon {
+  margin: 0;
 }
 
 /* Unread messages in a mailbox. */
@@ -1764,6 +1823,86 @@ body.on-page .reader {
   white-space: pre-line; /* a text may have paragraphs */
 }
 
+/* The label dialog: a fieldset only to disable it all while saving. */
+.label-fields {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.label-hint {
+  margin: -0.6rem 0 0;
+  font-size: 0.85rem;
+}
+
+.label-colors {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.label-colors-title {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.color-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* Each colour a dot; the radio button itself is hidden, but still takes
+   the focus and the arrow keys. */
+.color-choice {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.color-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.color-dot {
+  display: block;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid var(--card);
+  border-radius: 50%;
+  background: var(--label);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* No colour: an empty dot with a line through it. */
+.color-none {
+  background: linear-gradient(135deg, transparent 45%, var(--muted) 45% 55%, transparent 55%);
+}
+
+.color-choice input:checked + .color-dot {
+  box-shadow: 0 0 0 2px var(--fg);
+}
+
+.color-choice input:focus-visible + .color-dot {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Delete label: on the left, apart from Cancel and Save, in red letters. */
+.label-delete {
+  margin-right: auto;
+  color: var(--danger);
+}
+
+.label-delete:hover {
+  border-color: var(--danger);
+}
+
 /* Address · Password · Check · Done, the current one in the accent. */
 .wizard-steps {
   display: flex;
@@ -2055,6 +2194,17 @@ body.on-page .reader {
     padding: 0.35rem 0.6rem;
     border-radius: 999px;
   }
+
+  /* In the row of chips, the labels follow a line, with only the +. */
+  .nav-labels {
+    margin: 0 0.15rem 0 0.4rem;
+    padding: 0 0 0 0.4rem;
+    border-left: 1px solid var(--line);
+  }
+
+  .nav-labels-title {
+    display: none;
+  }
 }
 
 /* --- Users and passwords --------------------------------------------------- */
@@ -2150,4 +2300,88 @@ body.on-page .reader {
 .add-user input {
   color: var(--fg);
   font-size: 1rem;
+}
+
+/* The labels of the open message, under its subject: a chip each, in the
+   label's colour, the name opening the label, the × taking it away. */
+.message-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: -0.3rem 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* --label comes from .label-red and the like; a label without a colour
+   is grey. */
+.label-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--label, var(--muted)) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--label, var(--muted)) 12%, transparent);
+  font-size: 0.85rem;
+}
+
+.label-chip a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.2rem 0.15rem 0.6rem;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.label-chip a:hover {
+  text-decoration: underline;
+}
+
+.label-chip .icon {
+  color: var(--label, var(--muted));
+}
+
+.label-chip .chip-remove {
+  padding: 0.1rem 0.5rem 0.1rem 0.3rem;
+  border: none;
+  border-radius: 0 999px 999px 0;
+  background: none;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.label-chip .chip-remove:hover {
+  color: var(--fg);
+}
+
+/* The labels dialog: one line per label, ticked if the message has it. */
+.labels-choices {
+  display: grid;
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.label-choice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.2rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.label-choice:hover {
+  background: var(--hover);
+}
+
+.label-choice input {
+  margin: 0;
+}
+
+.label-fields > p {
+  margin: 0;
 }

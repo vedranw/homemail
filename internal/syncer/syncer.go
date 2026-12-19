@@ -83,6 +83,7 @@ type MessageStore interface {
 	StoredUIDs(ctx context.Context, mailboxID int64, uids []uint32) (map[uint32]bool, error)
 	JoinFound(ctx context.Context, mailboxID int64, from uint32) (int, error)
 	SetServerState(ctx context.Context, mailboxID int64, st store.ServerState) error
+	ForgetMailboxes(ctx context.Context, accountID int64, keep []string) ([]string, error)
 }
 
 // ErrNotSynced is returned by Backfill for a mailbox that was never synced:
@@ -183,6 +184,7 @@ func (s *Syncer) SyncAll(ctx context.Context, onDone func(mailbox string, res Re
 	if err != nil {
 		return Result{}, fmt.Errorf("list mailboxes: %w", err)
 	}
+	s.forgetGone(ctx, boxes)
 	alone, rest := s.toSync(boxes)
 	now := s.statuses(ctx, append(slices.Clone(alone), rest...))
 
@@ -253,6 +255,25 @@ func (s *Syncer) SyncAll(ctx context.Context, onDone func(mailbox string, res Re
 		errs = append(errs, err)
 	}
 	return total, errors.Join(errs...)
+}
+
+// forgetGone forgets the mailboxes the server no longer has, with what was
+// stored of them: labels deleted or renamed in another program, such as
+// Gmail on the web. A renamed one comes back under its new name with this
+// sync. It is not an error if that fails; the mail is still there.
+func (s *Syncer) forgetGone(ctx context.Context, boxes []imap.MailboxInfo) {
+	names := make([]string, len(boxes))
+	for i, b := range boxes {
+		names[i] = b.Name
+	}
+	gone, err := s.db.ForgetMailboxes(ctx, s.accountID, names)
+	if err != nil {
+		s.log.Warn("could not forget the mailboxes the server no longer has", "err", err)
+		return
+	}
+	if len(gone) > 0 {
+		s.log.Info("forgot mailboxes the server no longer has", "mailboxes", gone)
+	}
 }
 
 // statuses asks the server what each of the mailboxes holds now, in one

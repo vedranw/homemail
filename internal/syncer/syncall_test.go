@@ -56,6 +56,35 @@ func TestSyncAllOrderAndRoles(t *testing.T) {
 	}
 }
 
+// Mailboxes deleted or renamed in another program are forgotten: every name
+// the server lists is kept, the [Gmail] parent too, also when only some are
+// synced. Failing to forget is no reason to stop the sync.
+func TestSyncAllForgetsMailboxesTheServerNoLongerHas(t *testing.T) {
+	src := newFakeSource(7, 1)
+	src.mailboxes = gmailBoxes
+	db := newFakeStore()
+	db.gone = []string{"Old label"}
+
+	if _, err := New(src, db, 1, Options{Mailboxes: []string{"[Gmail]/Trash"}}).SyncAll(context.Background(), nil); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"Travel", "[Gmail]", "[Gmail]/All Mail", "INBOX", "[Gmail]/Spam", "[Gmail]/Trash"}
+	if !slices.Equal(db.kept, want) {
+		t.Errorf("kept %q, want every mailbox on the server %q", db.kept, want)
+	}
+
+	src = newFakeSource(7, 1)
+	src.mailboxes = gmailBoxes
+	db = newFakeStore()
+	db.forgetErr = errors.New("database down")
+	if _, err := New(src, db, 1, Options{}).SyncAll(context.Background(), nil); err != nil {
+		t.Errorf("SyncAll = %v, want the sync to go on", err)
+	}
+	if len(src.selected) == 0 {
+		t.Error("nothing synced after forgetting failed")
+	}
+}
+
 func TestSyncAllOnlyChosenMailboxes(t *testing.T) {
 	src := newFakeSource(7, 1)
 	src.mailboxes = gmailBoxes
@@ -265,6 +294,12 @@ func TestSyncAllSkipsWhatDidNotChange(t *testing.T) {
 type lockedStore struct {
 	mu sync.Mutex
 	db *fakeStore
+}
+
+func (l *lockedStore) ForgetMailboxes(ctx context.Context, accountID int64, keep []string) ([]string, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.db.ForgetMailboxes(ctx, accountID, keep)
 }
 
 func (l *lockedStore) SetServerState(ctx context.Context, id int64, st store.ServerState) error {

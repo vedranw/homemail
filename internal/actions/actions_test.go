@@ -51,6 +51,37 @@ type fakeRemote struct {
 	emptied  []string // Empty calls: mailbox
 	emptyN   int      // what Empty answers
 	purgeErr error    // for DeleteForever and Empty
+
+	labelCalls []string // CreateMailbox, RenameMailbox, DeleteMailbox calls
+	labelErr   error
+
+	copies       []moveCall // Copy calls
+	copyErr      error
+	copyValidity uint32 // what Copy answers: the UIDVALIDITY of the target
+	copyUID      uint32 // and the UID there, 0 for a server without UIDPLUS
+}
+
+func (f *fakeRemote) Copy(_ context.Context, mailbox string, uidValidity, uid uint32, dest string) (uint32, uint32, error) {
+	f.copies = append(f.copies, moveCall{mailbox, uidValidity, uid, dest})
+	if f.copyErr != nil {
+		return 0, 0, f.copyErr
+	}
+	return f.copyValidity, f.copyUID, nil
+}
+
+func (f *fakeRemote) CreateMailbox(_ context.Context, name string) error {
+	f.labelCalls = append(f.labelCalls, "create "+name)
+	return f.labelErr
+}
+
+func (f *fakeRemote) RenameMailbox(_ context.Context, name, newName string) error {
+	f.labelCalls = append(f.labelCalls, "rename "+name+" -> "+newName)
+	return f.labelErr
+}
+
+func (f *fakeRemote) DeleteMailbox(_ context.Context, name string) error {
+	f.labelCalls = append(f.labelCalls, "delete "+name)
+	return f.labelErr
 }
 
 func (f *fakeRemote) DeleteForever(_ context.Context, mailbox string, uidValidity, uid uint32) error {
@@ -98,9 +129,50 @@ type fakeLocal struct {
 
 	mailbox store.Mailbox // MailboxByID
 	cleared []int64       // ClearMailbox calls
+
+	labelCalls []string // UpsertMailbox, RenameMailbox, DeleteMailbox calls
+
+	boxes     map[int64]store.Mailbox // MailboxByID, besides mailbox
+	copiesOf  []store.MessageRef      // what CopiesOf answers
+	copied    []string                // CopyMessage calls: from, mailbox, uid
+	deletedIn []int64                 // the mailbox of each DeleteMessages call
+	adopted   []string                // AdoptUIDValidity calls: mailbox, uidvalidity
+}
+
+func (f *fakeLocal) AdoptUIDValidity(_ context.Context, mailboxID int64, uidValidity uint32) error {
+	f.adopted = append(f.adopted, fmt.Sprintf("%d %d", mailboxID, uidValidity))
+	return nil
+}
+
+func (f *fakeLocal) CopiesOf(context.Context, int64) ([]store.MessageRef, error) {
+	return slices.Clone(f.copiesOf), nil
+}
+
+func (f *fakeLocal) CopyMessage(_ context.Context, from, mailboxID int64, uid uint32, _ []string, _ bool) (bool, error) {
+	f.copied = append(f.copied, fmt.Sprintf("%d %d %d", from, mailboxID, uid))
+	return true, nil
+}
+
+func (f *fakeLocal) UpsertMailbox(_ context.Context, accountID int64, name string) (store.Mailbox, error) {
+	f.labelCalls = append(f.labelCalls, fmt.Sprintf("upsert %d %s", accountID, name))
+	return store.Mailbox{ID: 50, AccountID: accountID, Name: name}, nil
+}
+
+func (f *fakeLocal) RenameMailbox(_ context.Context, id int64, newName string, delim rune) error {
+	f.labelCalls = append(f.labelCalls, fmt.Sprintf("rename %d %s %q", id, newName, delim))
+	f.mailbox.Name = newName
+	return nil
+}
+
+func (f *fakeLocal) DeleteMailbox(_ context.Context, id int64) error {
+	f.labelCalls = append(f.labelCalls, fmt.Sprintf("delete %d", id))
+	return nil
 }
 
 func (f *fakeLocal) MailboxByID(_ context.Context, id int64) (store.Mailbox, error) {
+	if mb, ok := f.boxes[id]; ok {
+		return mb, nil
+	}
 	if f.mailbox.ID != id {
 		return store.Mailbox{}, store.ErrNotFound
 	}
@@ -112,7 +184,8 @@ func (f *fakeLocal) ClearMailbox(_ context.Context, id int64) (int, error) {
 	return 2, nil
 }
 
-func (f *fakeLocal) DeleteMessages(_ context.Context, _ int64, uids []uint32) (int, error) {
+func (f *fakeLocal) DeleteMessages(_ context.Context, mailboxID int64, uids []uint32) (int, error) {
+	f.deletedIn = append(f.deletedIn, mailboxID)
 	f.deleted = append(f.deleted, uids...)
 	return len(uids), f.deleteErr
 }

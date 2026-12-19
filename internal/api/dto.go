@@ -34,6 +34,8 @@ type mailboxDTO struct {
 	// HistoryComplete is true once every message of the mailbox is stored.
 	// Until then POST /api/mailboxes/:id/older fetches older ones.
 	HistoryComplete bool `json:"history_complete"`
+	// Color is a label's colour, such as "teal"; "" for none.
+	Color string `json:"color"`
 }
 
 type mailboxesResponse struct {
@@ -50,6 +52,7 @@ func toMailboxDTO(m store.MailboxStats) mailboxDTO {
 		LastSyncedAt: optionalTime(m.LastSyncedAt),
 
 		HistoryComplete: m.HistoryComplete,
+		Color:           m.Color,
 	}
 }
 
@@ -125,6 +128,9 @@ type messageDTO struct {
 	// not even with the images shown.
 	Trackers    int             `json:"trackers,omitempty"`
 	Attachments []attachmentDTO `json:"attachments"`
+	// Labels are the ids of the labels the message has, mailboxes of its
+	// account (see GET /api/mailboxes).
+	Labels []int64 `json:"labels"`
 }
 
 // quoteDTO is where the old message begins in a text body (see
@@ -166,6 +172,7 @@ func toMessageDTO(m *store.StoredMessage, a *Account) messageDTO {
 		TextBody:          mail.PlainText(&mail.Message{TextBody: m.TextBody, HTMLBody: m.HTMLBody}),
 		HasHTML:           m.HTMLBody != "",
 		Attachments:       make([]attachmentDTO, 0, len(m.Attachments)),
+		Labels:            []int64{},
 	}
 	dto.Quote = textQuote(dto.TextBody, m.Subject)
 	// The store lists attachments in the order they had in the message, so

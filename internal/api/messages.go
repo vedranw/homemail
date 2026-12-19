@@ -95,6 +95,12 @@ func (h *handler) getMessage(c *gin.Context) {
 		return
 	}
 	dto := toMessageDTO(msg, a)
+	labels, err := h.db.LabelsOf(c.Request.Context(), msg.ID)
+	if err != nil {
+		h.internalError(c, "labels of message", err)
+		return
+	}
+	dto.Labels = labels
 	receipt, err := h.receiptInfo(c.Request.Context(), msg, a, mb)
 	if err != nil {
 		h.internalError(c, "read receipts of message", err)

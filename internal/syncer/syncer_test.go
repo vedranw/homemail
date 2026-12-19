@@ -229,6 +229,15 @@ type fakeStore struct {
 
 	elsewhere     map[store.CopyKey]int64 // messages stored in other mailboxes, for FindCopies
 	elsewhereGone bool                    // CopyMessage finds them deleted meanwhile
+
+	kept      []string // the names ForgetMailboxes was told to keep
+	gone      []string // what ForgetMailboxes answers
+	forgetErr error
+}
+
+func (f *fakeStore) ForgetMailboxes(_ context.Context, _ int64, keep []string) ([]string, error) {
+	f.kept = keep
+	return f.gone, f.forgetErr
 }
 
 func (f *fakeStore) OldestUID(context.Context, int64) (uint32, error) {

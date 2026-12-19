@@ -20,6 +20,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/vedranw/homemail/internal/actions"
 	"github.com/vedranw/homemail/internal/auth"
 	"github.com/vedranw/homemail/internal/events"
 	"github.com/vedranw/homemail/internal/imap"
@@ -46,6 +47,9 @@ type fakeStore struct {
 	mailboxesErr     error
 	gotMailboxesFrom int64 // account id passed to ListMailboxes
 
+	colors   map[int64]string // SetMailboxColor, by mailbox id
+	colorErr error
+
 	mailboxErr      error // MailboxByID: nil means the mailbox exists
 	mailboxAccount  int64 // MailboxByID: the account it is in; 0 means testAccountID
 	gotMailboxID    int64 // the id passed to MailboxByID
@@ -62,6 +66,7 @@ type fakeStore struct {
 
 	message    *store.StoredMessage // GetMessage: nil means not found
 	messageErr error
+	labels     []int64 // LabelsOf
 
 	raw    []byte // GetRaw
 	rawErr error
@@ -301,6 +306,14 @@ func (f *fakeStore) Search(_ context.Context, accountIDs []int64, q search.Query
 	return f.found[:min(limit, len(f.found))], nil
 }
 
+func (f *fakeStore) SetMailboxColor(_ context.Context, id int64, color string) error {
+	if f.colors == nil {
+		f.colors = map[int64]string{}
+	}
+	f.colors[id] = color
+	return f.colorErr
+}
+
 func (f *fakeStore) MailboxByID(_ context.Context, id int64) (store.Mailbox, error) {
 	f.gotMailboxID = id
 	if f.mailboxErr != nil {
@@ -321,6 +334,13 @@ func (f *fakeStore) GetMessage(_ context.Context, id int64) (*store.StoredMessag
 		return nil, store.ErrNotFound
 	}
 	return f.message, nil
+}
+
+func (f *fakeStore) LabelsOf(context.Context, int64) ([]int64, error) {
+	if f.labels == nil {
+		return []int64{}, nil
+	}
+	return f.labels, nil
 }
 
 func (f *fakeStore) GetRaw(context.Context, int64) ([]byte, error) {
@@ -500,8 +520,10 @@ type fakeActions struct {
 	trash      string
 	mailboxes  []imap.MailboxInfo
 	listErr    error
-	calls      []string // what was done, e.g. `SetFlag 5 \Seen true`
-	closed     bool     // the connection was closed
+	labelErr   error               // for CreateLabel, RenameLabel, DeleteLabel and ChangeLabels
+	change     actions.LabelChange // what ChangeLabels answers
+	calls      []string            // what was done, e.g. `SetFlag 5 \Seen true`
+	closed     bool                // the connection was closed
 
 	parts     map[string]string // ReadPart: decoded content by part number
 	readErr   error             // ReadPart fails with this,
@@ -537,6 +559,26 @@ func (f *fakeActions) Empty(_ context.Context, mailboxID int64) (int, error) {
 		return 0, f.moveErr
 	}
 	return 3, nil
+}
+
+func (f *fakeActions) CreateLabel(_ context.Context, name string) (store.Mailbox, error) {
+	f.calls = append(f.calls, "CreateLabel "+name)
+	return store.Mailbox{ID: 50, AccountID: testAccountID, Name: name}, f.labelErr
+}
+
+func (f *fakeActions) RenameLabel(_ context.Context, id int64, newName string) (store.Mailbox, error) {
+	f.calls = append(f.calls, fmt.Sprintf("RenameLabel %d %s", id, newName))
+	return store.Mailbox{ID: id, AccountID: testAccountID, Name: newName}, f.labelErr
+}
+
+func (f *fakeActions) DeleteLabel(_ context.Context, id int64) error {
+	f.calls = append(f.calls, fmt.Sprintf("DeleteLabel %d", id))
+	return f.labelErr
+}
+
+func (f *fakeActions) ChangeLabels(_ context.Context, id int64, add, remove []int64) (actions.LabelChange, error) {
+	f.calls = append(f.calls, fmt.Sprintf("ChangeLabels %d +%v -%v", id, add, remove))
+	return f.change, f.labelErr
 }
 
 func (f *fakeActions) Mailboxes(context.Context) ([]imap.MailboxInfo, error) {

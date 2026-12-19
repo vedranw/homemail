@@ -12,6 +12,9 @@ import (
 type MailboxInfo struct {
 	Name  string
 	Attrs []string // such as \Trash, \Sent, \Noselect
+	// Delim separates the levels of the hierarchy in names, "/" in
+	// "Work/Old" with Gmail; 0 for a server without one.
+	Delim rune
 }
 
 // specialUse maps the attributes of RFC 6154 (and \Important, RFC 8457) to
@@ -63,9 +66,69 @@ func (c *Client) ListMailboxes(ctx context.Context) ([]MailboxInfo, error) {
 		for i, a := range l.Attrs {
 			attrs[i] = string(a)
 		}
-		out = append(out, MailboxInfo{Name: l.Mailbox, Attrs: attrs})
+		out = append(out, MailboxInfo{Name: l.Mailbox, Attrs: attrs, Delim: l.Delim})
 	}
 	return out, nil
+}
+
+// CreateMailbox makes a new mailbox; with Gmail, a new label.
+func (c *Client) CreateMailbox(ctx context.Context, name string) error {
+	stop := c.watch(ctx)
+	defer stop()
+	if err := c.c.Create(name, nil).Wait(); err != nil {
+		return c.fail(ctx, fmt.Sprintf("imap create %q", name), err)
+	}
+	return nil
+}
+
+// RenameMailbox renames a mailbox, and with it those below it in the
+// hierarchy. Gmail renames the label; its messages keep it.
+func (c *Client) RenameMailbox(ctx context.Context, name, newName string) error {
+	stop := c.watch(ctx)
+	defer stop()
+	if err := c.leave(ctx, name); err != nil {
+		return err
+	}
+	if err := c.c.Rename(name, newName, nil).Wait(); err != nil {
+		return c.fail(ctx, fmt.Sprintf("imap rename %q to %q", name, newName), err)
+	}
+	return nil
+}
+
+// DeleteMailbox deletes a mailbox. Gmail deletes only the label: its
+// messages stay in All Mail and their other labels. Other servers delete
+// the messages in the mailbox with it.
+func (c *Client) DeleteMailbox(ctx context.Context, name string) error {
+	stop := c.watch(ctx)
+	defer stop()
+	if err := c.leave(ctx, name); err != nil {
+		return err
+	}
+	if err := c.c.Delete(name).Wait(); err != nil {
+		return c.fail(ctx, fmt.Sprintf("imap delete %q", name), err)
+	}
+	return nil
+}
+
+// leave closes name if it is selected, before it is renamed or deleted:
+// the server should not hold a mailbox open that is gone, and the next change
+// then selects anew instead of relying on it. UNSELECT expunges nothing;
+// without it, INBOX is opened read-only in its place, which neither does.
+func (c *Client) leave(ctx context.Context, name string) error {
+	if c.selected != name && c.writable != name && c.watching != name {
+		return nil
+	}
+	var err error
+	if c.c.Caps().Has(goimap.CapUnselect) {
+		err = c.c.Unselect().Wait()
+	} else {
+		_, err = c.c.Select("INBOX", &goimap.SelectOptions{ReadOnly: true}).Wait()
+	}
+	c.selected, c.selectedCount, c.writable, c.watching = "", 0, "", ""
+	if err != nil {
+		return c.fail(ctx, "imap unselect "+name, err)
+	}
+	return nil
 }
 
 // Move moves one message to another mailbox. uidValidity is the value stored
@@ -88,6 +151,39 @@ func (c *Client) Move(ctx context.Context, mailbox string, uidValidity, uid uint
 		return c.fail(ctx, fmt.Sprintf("imap move uid %d to %q", uid, dest), err)
 	}
 	return nil
+}
+
+// Copy copies one message into another mailbox, where it stays also in the
+// mailbox it came from. With Gmail that gives the message the label dest:
+// it is still one message, in two places. uidValidity is as for Move.
+//
+// It answers the UIDVALIDITY of dest and the UID the copy got there, which
+// a server with UIDPLUS reports; both are 0 for a server without, and the
+// copy is then known only after dest is synced.
+func (c *Client) Copy(ctx context.Context, mailbox string, uidValidity, uid uint32, dest string) (destUIDValidity, destUID uint32, err error) {
+	stop := c.watch(ctx)
+	defer stop()
+
+	if err := c.selectWritable(ctx, mailbox, uidValidity); err != nil {
+		return 0, 0, err
+	}
+	// As in Move: copying a message that is gone must not look like success.
+	if _, err := c.flagsOf(ctx, uid); err != nil {
+		return 0, 0, err
+	}
+
+	data, err := c.c.Copy(goimap.UIDSetNum(goimap.UID(uid)), dest).Wait()
+	if err != nil {
+		return 0, 0, c.fail(ctx, fmt.Sprintf("imap copy uid %d to %q", uid, dest), err)
+	}
+	if data == nil {
+		return 0, 0, nil
+	}
+	dst, ok := data.DestUIDs.Nums()
+	if !ok || len(dst) != 1 {
+		return 0, 0, nil // no COPYUID, or not one we understand
+	}
+	return data.UIDValidity, uint32(dst[0]), nil
 }
 
 // selectWritable opens mailbox read-write and checks that its UIDVALIDITY is

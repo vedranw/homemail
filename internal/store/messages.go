@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -361,6 +362,68 @@ func (s *Store) GetMessageRef(ctx context.Context, id int64) (MessageRef, error)
 		return MessageRef{}, fmt.Errorf("get message %d: %w", id, err)
 	}
 	return ref, nil
+}
+
+// CopiesOf returns where the message with the given id is stored: the
+// message itself and every copy of it in another mailbox of its account,
+// recognised as the sync recognises them (see CopyKey). With Gmail these
+// are its labels, Inbox and All Mail among them. A message the key cannot
+// recognise has no copies but itself. ErrNotFound if there is no message
+// with the id.
+func (s *Store) CopiesOf(ctx context.Context, id int64) ([]MessageRef, error) {
+	rows, err := s.pool.Query(ctx, `
+		WITH m AS (
+			SELECT m.id, m.message_id, m.server_size, m.server_date, b.account_id
+			FROM messages m JOIN mailboxes b ON b.id = m.mailbox_id
+			WHERE m.id = $1
+		)
+		SELECT c.id, b.account_id, c.mailbox_id, b.role, b.name, c.uid, b.uidvalidity, c.flags
+		FROM m
+		JOIN messages c ON c.id = m.id
+		     OR (m.message_id <> '' AND c.message_id = m.message_id
+		         AND c.server_size = m.server_size AND c.server_date = m.server_date)
+		JOIN mailboxes b ON b.id = c.mailbox_id AND b.account_id = m.account_id
+		ORDER BY c.id`, id)
+	if err != nil {
+		return nil, fmt.Errorf("copies of message %d: %w", id, err)
+	}
+	copies, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (MessageRef, error) {
+		var r MessageRef
+		err := row.Scan(&r.ID, &r.AccountID, &r.MailboxID, &r.Role, &r.Mailbox, &r.UID, &r.UIDValidity, &r.Flags)
+		return r, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("copies of message %d: %w", id, err)
+	}
+	if len(copies) == 0 {
+		return nil, fmt.Errorf("message %d: %w", id, ErrNotFound)
+	}
+	return copies, nil
+}
+
+// LabelsOf returns the ids of the labels the message with the given id has:
+// the mailboxes without a role (see Mailbox.Role) that hold it or a copy of
+// it (see CopiesOf), in ascending order.
+func (s *Store) LabelsOf(ctx context.Context, id int64) ([]int64, error) {
+	copies, err := s.CopiesOf(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return Labels(copies), nil
+}
+
+// Labels picks the labels out of the copies of a message: the ids of the
+// mailboxes without a role, each once, ascending. Never nil, so that no
+// labels is [] in JSON.
+func Labels(copies []MessageRef) []int64 {
+	labels := []int64{}
+	for _, c := range copies {
+		if c.Role == "" && !slices.Contains(labels, c.MailboxID) {
+			labels = append(labels, c.MailboxID)
+		}
+	}
+	slices.Sort(labels)
+	return labels
 }
 
 // GetRaw returns the original bytes of a stored message, or ErrNotFound.

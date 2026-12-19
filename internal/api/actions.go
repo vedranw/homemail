@@ -76,7 +76,12 @@ func (h *handler) updateMessage(c *gin.Context) {
 		h.internalError(c, "reload message", err)
 		return
 	}
-	c.JSON(http.StatusOK, toMessageDTO(updated, a))
+	dto := toMessageDTO(updated, a)
+	if dto.Labels, err = h.db.LabelsOf(ctx, msg.ID); err != nil {
+		h.internalError(c, "labels of message", err)
+		return
+	}
+	c.JSON(http.StatusOK, dto)
 }
 
 // moveRequest is the body of POST /api/messages/:id/move.
@@ -252,6 +257,17 @@ func (h *handler) actionError(c *gin.Context, doing string, err error) {
 		abortWithCode(c, http.StatusConflict, "no_trash", actions.ErrNoTrash.Error(), nil)
 	case errors.Is(err, actions.ErrNotTrash):
 		abortWithCode(c, http.StatusConflict, "not_trash", actions.ErrNotTrash.Error(), nil)
+	case errors.Is(err, actions.ErrInvalidLabel):
+		// The reason (empty, too long, ...) is in err; the code says enough.
+		abortWithCode(c, http.StatusBadRequest, "invalid_label_name", err.Error(), nil)
+	case errors.Is(err, actions.ErrLabelExists):
+		abortWithCode(c, http.StatusConflict, "label_exists", actions.ErrLabelExists.Error(), nil)
+	case errors.Is(err, actions.ErrNotLabel):
+		abortWithCode(c, http.StatusConflict, "not_a_label", actions.ErrNotLabel.Error(), nil)
+	case errors.Is(err, actions.ErrHasSublabels):
+		abortWithCode(c, http.StatusConflict, "has_sublabels", actions.ErrHasSublabels.Error(), nil)
+	case errors.Is(err, actions.ErrLastCopy):
+		abortWithCode(c, http.StatusConflict, "last_copy", actions.ErrLastCopy.Error(), nil)
 	case errors.Is(err, imap.ErrUIDValidityChanged), errors.Is(err, imap.ErrMessageGone):
 		// The local copy is behind the server. 409 Conflict, with the
 		// library's own message, which says to run sync and holds no details.

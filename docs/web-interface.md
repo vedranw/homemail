@@ -75,6 +75,31 @@ to the spam mailbox.
 
 Read and starred show at once and are undone if the mail server refuses.
 
+## Labels
+
+Under the server's own mailboxes come **Labels**: with Gmail its labels,
+with other servers your folders. The + next to the heading makes a new one,
+with a name and a colour; a / in the name puts it below another, such as
+Work/Projects. In a label, Edit label at the head of its list renames it,
+changes its colour or deletes it, after asking.
+
+The label is made, renamed and deleted on the mail server, so Gmail on the
+web and on the phone shows the same. Deleting a Gmail label keeps its
+messages in All Mail and their other labels; on other servers the messages
+in the folder go with it. A label with labels below it is deleted only once
+those are. The colours are kept by HomeMail alone. A label deleted or renamed
+in another program is gone from here with the next sync, and a renamed one
+comes back under its new name.
+
+The labels of the open message are under its subject, each in its colour: a
+click opens the label, the × takes it away. Labels in the toolbar lists all
+of the account's labels to tick and untick, and New label… makes one and
+gives it to the message at once. With Gmail the message stays one message
+with several labels. Other servers keep a copy in each folder, which is
+read, starred and deleted on its own; taking away the folder that holds
+the last copy is refused, as it would delete the message, so move it
+instead.
+
 ## Writing
 
 New message writes a mail, and Reply or Reply all answers the open one.

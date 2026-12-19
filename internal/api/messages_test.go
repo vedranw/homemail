@@ -221,7 +221,7 @@ func testMessage() *store.StoredMessage {
 }
 
 func TestGetMessageJSON(t *testing.T) {
-	db := &fakeStore{message: testMessage()}
+	db := &fakeStore{message: testMessage(), labels: []int64{12, 15}}
 
 	rec := serve(t, db, http.MethodGet, "/api/messages/5")
 
@@ -237,7 +237,8 @@ func TestGetMessageJSON(t *testing.T) {
 		`"message_id":"abc@example.com","size":2048,"text_body":"Hello","has_html":true,` +
 		`"attachments":[` +
 		`{"index":0,"filename":"plan.pdf","content_type":"application/pdf","size":1000,"inline":false,"on_server":false},` +
-		`{"index":1,"filename":"logo.png","content_type":"image/png","size":70,"inline":true,"on_server":false}]}`
+		`{"index":1,"filename":"logo.png","content_type":"image/png","size":70,"inline":true,"on_server":false}],` +
+		`"labels":[12,15]}`
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body =\n%s\nwant\n%s", got, want)
 	}

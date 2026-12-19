@@ -314,7 +314,20 @@ const roleIcons = {
 };
 
 function mailboxIcon(m) {
+  if (!m.role) {
+    return labelIcon(m);
+  }
   return icon(roleIcons[m.role] ?? "folder");
+}
+
+// The colours a label can have, as the API names them; "" is none. Each is
+// drawn in its own shade for the light and the dark theme (--label-red, ...
+// in app.css).
+const labelColors = ["", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "gray"];
+
+// labelIcon is a label's sign, a tag in its colour.
+function labelIcon(m) {
+  return icon("label", m.color ? `label-color label-${m.color}` : "");
 }
 
 function mailboxLabel(m) {
@@ -410,34 +423,67 @@ async function loadMailboxes() {
 const refreshCounts = loadMailboxes;
 
 // showNav draws the mailboxes. With more than one account each account's
-// mailboxes come under its name.
+// mailboxes come under its name. Below the server's own (Inbox, Sent,
+// Spam, ...) come the labels, under a heading with a button for a new one.
 function showNav() {
   const items = [];
-  let account = null; // the account whose mailboxes come now
-  for (const m of state.mailboxes) {
-    if (manyAccounts() && m.account !== account) {
-      account = m.account;
-      items.push(accountHeading(account));
+  for (const a of state.accounts) {
+    const own = state.mailboxes.filter((m) => m.account === a.id);
+    if (manyAccounts()) {
+      items.push(accountHeading(a.id));
+      if (foldedAccounts.has(a.id)) {
+        continue;
+      }
     }
-    if (manyAccounts() && foldedAccounts.has(m.account)) {
-      continue;
+    if (own.length === 0) {
+      continue; // not synced yet: nothing to put a label on
     }
-    const active = !state.page && m.id === state.mailbox?.id;
-    const li = el(
-      "li",
-      {},
-      el(
-        "a",
-        { class: active ? "nav-item active" : "nav-item", href: `#/mailbox/${m.id}`, "data-testid": "mailbox-item", "data-role": m.role || "" },
-        mailboxIcon(m),
-        el("span", { class: "nav-name" }, mailboxLabel(m)),
-        showsUnread(m) && m.unread > 0 ? el("span", { class: "count" }, String(m.unread)) : "",
-      ),
-    );
-    li.dataset.account = String(m.account); // where a dragged account is dropped
-    items.push(li);
+    items.push(...own.filter((m) => m.role).map(navItem));
+    items.push(labelsHeading(a.id));
+    items.push(...own.filter((m) => !m.role).map(navItem));
   }
   $("mailbox-nav").replaceChildren(...items);
+}
+
+// navItem is one mailbox in the list of mailboxes.
+function navItem(m) {
+  const active = !state.page && m.id === state.mailbox?.id;
+  const li = el(
+    "li",
+    {},
+    el(
+      "a",
+      { class: active ? "nav-item active" : "nav-item", href: `#/mailbox/${m.id}`, "data-testid": "mailbox-item", "data-role": m.role || "" },
+      mailboxIcon(m),
+      el("span", { class: "nav-name" }, mailboxLabel(m)),
+      showsUnread(m) && m.unread > 0 ? el("span", { class: "count" }, String(m.unread)) : "",
+    ),
+  );
+  li.dataset.account = String(m.account); // where a dragged account is dropped
+  return li;
+}
+
+// labelsHeading is "Labels" above an account's labels, with + for a new one.
+function labelsHeading(account) {
+  const li = el(
+    "li",
+    { class: "nav-labels", "data-testid": "labels-heading" },
+    el("span", { class: "nav-labels-title" }, t("label.heading")),
+    el(
+      "button",
+      {
+        type: "button",
+        class: "nav-add",
+        "data-testid": "new-label-button",
+        title: t("label.new"),
+        ariaLabel: t("label.new"),
+        onclick: () => openLabelDialog(account),
+      },
+      icon("plus"),
+    ),
+  );
+  li.dataset.account = String(account);
+  return li;
 }
 
 // With more than one account, each account's mailboxes can be folded away
@@ -665,6 +711,9 @@ function showTitles() {
   if (emptiable) {
     setLabel($("empty-mailbox"), "trash", t("list.empty", { mailbox: mailboxLabel(mb) }));
   }
+  // A label: rename it, give it a colour, or delete it.
+  $("edit-label").hidden = !(state.search === null && mb && !mb.role);
+  setLabel($("edit-label"), "edit", t("label.edit"));
   // The inboxes, whichever mailbox is shown: that is where new mail
   // arrives. The tab shows the count too, so new mail is seen in a
   // background tab.
@@ -1001,6 +1050,7 @@ function showMessage(m) {
   showAttachments(m);
   showFlags(m);
   showMailboxActions(m);
+  showMessageLabels(m.labels ?? []);
   showReceiptRequest(m);
   $("trackers").hidden = !m.trackers;
   if (m.trackers) {
@@ -1254,16 +1304,21 @@ function applyFlags(id, m) {
 async function moveAway(move, notice) {
   const id = state.current.id;
   const result = await move(id);
-
-  // The cursor of the next page stays valid: it names a place in the list
-  // (a date and an id), not a position, so a gap before it does not matter.
-  listItem(id)?.remove();
-  state.loaded -= 1;
-  $("empty").hidden = state.loaded > 0;
-
+  leaveList(id);
   showNotice(notice ?? t("notice.moved", { mailbox: result.mailbox }));
   location.hash = listHash();
   await refreshCounts();
+}
+
+// leaveList takes a message that left the shown mailbox out of the list.
+function leaveList(id) {
+  // The cursor of the next page stays valid: it names a place in the list
+  // (a date and an id), not a position, so a gap before it does not matter.
+  if (listItem(id)) {
+    listItem(id).remove();
+    state.loaded -= 1;
+  }
+  $("empty").hidden = state.loaded > 0;
 }
 
 // emptyMailbox deletes every message of the shown Trash or Spam for good,
@@ -1382,6 +1437,268 @@ $("move-to").addEventListener("change", () => {
   if (dest) {
     busy(() => moveAway((id) => send("POST", `/api/messages/${id}/move`, { mailbox: dest })));
   }
+});
+
+// --- Labels ----------------------------------------------------------------------
+//
+// A label is a mailbox of one's own, without a role: with Gmail a label,
+// with other servers a folder. It is made, renamed and deleted on the mail
+// server; only its colour is kept here. One dialog does all of it.
+
+let labelEdit = null; // { account, mailbox } while the dialog is open; mailbox null for a new one
+
+// drawSwatches puts the colours in the dialog, as radio buttons drawn as
+// dots, with their names in the reader's language; color is checked.
+function drawSwatches(color) {
+  $("label-swatches").replaceChildren(
+    ...labelColors.map((c) => {
+      const name = t(`label.colors.${c || "none"}`);
+      return el(
+        "label",
+        { class: "color-choice", title: name },
+        el("input", { type: "radio", name: "label-color", value: c, checked: c === color, ariaLabel: name, "data-testid": "label-color-option" }),
+        el("span", { class: c ? `color-dot label-${c}` : "color-dot color-none" }),
+      );
+    }),
+  );
+}
+
+// openLabelDialog opens the dialog for a new label of the account, or with
+// mailbox for that label. A new label is opened once made, unless onCreated
+// is given: then that is called with it instead.
+function openLabelDialog(account, mailbox = null, onCreated = null) {
+  labelEdit = { account, mailbox, onCreated };
+  $("label-form").reset();
+  $("label-dialog-title").textContent = mailbox ? t("label.editTitle") : t("label.newTitle");
+  $("label-name").value = mailbox?.name ?? "";
+  drawSwatches(mailbox?.color ?? "");
+  $("label-delete").hidden = !mailbox;
+  $("label-error").hidden = true;
+  $("label-dialog").showModal();
+  $("label-name").select();
+}
+
+function closeLabelDialog() {
+  $("label-dialog").close();
+}
+
+$("label-cancel").addEventListener("click", closeLabelDialog);
+$("label-dialog-close").addEventListener("click", closeLabelDialog);
+$("label-dialog").addEventListener("close", () => {
+  labelEdit = null; // also after Escape
+});
+$("edit-label").addEventListener("click", () => {
+  if (state.mailbox && !state.mailbox.role) {
+    openLabelDialog(state.mailbox.account, state.mailbox);
+  }
+});
+
+function labelError(text) {
+  $("label-error").textContent = text;
+  $("label-error").hidden = false;
+}
+
+$("label-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!labelEdit) {
+    return;
+  }
+  const { account, mailbox, onCreated } = labelEdit;
+  const name = $("label-name").value.trim();
+  const color = $("label-swatches").querySelector("input:checked")?.value ?? "";
+  // Only what changed: a colour alone does not bother the mail server.
+  const body = {};
+  if (!mailbox || name !== mailbox.name) {
+    body.name = name;
+  }
+  if (!mailbox || color !== mailbox.color) {
+    body.color = color;
+  }
+  if (Object.keys(body).length === 0) {
+    closeLabelDialog();
+    return;
+  }
+  $("label-error").hidden = true;
+  $("label-fields").disabled = true;
+  let saved;
+  try {
+    saved = mailbox
+      ? await send("PATCH", `/api/mailboxes/${mailbox.id}`, body)
+      : await send("POST", `/api/mailboxes?account=${account}`, body);
+  } catch (err) {
+    labelError(err.message);
+    $("label-name").select();
+    return;
+  } finally {
+    $("label-fields").disabled = false;
+  }
+  closeLabelDialog();
+  await loadMailboxes().catch(showError);
+  if (mailbox) {
+    showNotice(t("label.saved", { name: saved.name }));
+  } else if (onCreated) {
+    await onCreated(saved);
+  } else {
+    showNotice(t("label.created", { name: saved.name }));
+    location.hash = `#/mailbox/${saved.id}`;
+  }
+});
+
+$("label-delete").addEventListener("click", async () => {
+  const mailbox = labelEdit?.mailbox;
+  if (!mailbox) {
+    return;
+  }
+  closeLabelDialog();
+  const sure = await ask({
+    title: t("label.deleteTitle", { name: mailbox.name }),
+    text: t("label.deleteText"),
+    ok: t("label.delete"),
+    okIcon: "trash",
+    danger: true,
+  });
+  if (!sure) {
+    return;
+  }
+  try {
+    await send("DELETE", `/api/mailboxes/${mailbox.id}`);
+  } catch (err) {
+    showError(err);
+    return;
+  }
+  showNotice(t("label.deleted", { name: mailbox.name }));
+  if (state.mailbox?.id === mailbox.id) {
+    location.hash = "#/";
+  }
+  await loadMailboxes().catch(showError);
+});
+
+// --- Labels of the open message ---------------------------------------------------
+//
+// A message has a label when it is also in that label's mailbox, so giving
+// it one copies it there on the mail server, and taking one away deletes
+// that copy. With Gmail it stays one message all the while.
+
+// labelsOf returns the labels of an account, sorted as in the sidebar.
+function labelsOf(account) {
+  return sortMailboxes(state.mailboxes.filter((b) => b.account === account && !b.role));
+}
+
+// showMessageLabels shows the labels of the open message under its subject,
+// ids of its account's labels.
+function showMessageLabels(ids) {
+  if (state.current) {
+    state.current.labels = ids;
+  }
+  const labels = labelsOf(state.current?.account).filter((b) => ids.includes(b.id));
+  $("message-labels").replaceChildren(...labels.map(labelChip));
+  $("message-labels").hidden = labels.length === 0;
+}
+
+function labelChip(b) {
+  const remove = t("labels.remove", { name: b.name });
+  return el(
+    "li",
+    { class: b.color ? `label-chip label-${b.color}` : "label-chip", "data-testid": "message-label" },
+    el("a", { href: `#/mailbox/${b.id}`, "data-testid": "message-label-link" }, labelIcon(b), b.name),
+    el("button", { type: "button", class: "chip-remove", title: remove, ariaLabel: remove, "data-testid": "message-label-remove-button", onclick: () => busy(() => changeLabels([], [b.id])) }, "×"),
+  );
+}
+
+// changeLabels gives the open message the labels add and takes away those
+// in remove. If it was opened in a label it lost, it leaves the list.
+async function changeLabels(add, remove) {
+  const id = state.current.id;
+  const result = await send("PATCH", `/api/messages/${id}/labels`, { add, remove });
+  showNotice(t("labels.saved"));
+  if (result.gone) {
+    leaveList(id);
+    if (state.openId === id) {
+      location.hash = listHash();
+    }
+  } else if (state.openId === id) {
+    showMessageLabels(result.labels);
+  }
+  await refreshCounts();
+}
+
+// openLabelsDialog shows every label of the open message's account, those
+// it has ticked.
+function openLabelsDialog() {
+  const m = state.current;
+  if (!m) {
+    return;
+  }
+  const labels = labelsOf(m.account);
+  $("labels-choices").replaceChildren(
+    ...labels.map((b) =>
+      el(
+        "li",
+        {},
+        el(
+          "label",
+          { class: "label-choice" },
+          el("input", { type: "checkbox", value: String(b.id), checked: m.labels?.includes(b.id), "data-testid": "labels-choice" }),
+          labelIcon(b),
+          el("span", {}, b.name),
+        ),
+      ),
+    ),
+  );
+  $("labels-none").hidden = labels.length > 0;
+  $("labels-error").hidden = true;
+  $("labels-dialog").showModal();
+}
+
+function closeLabelsDialog() {
+  $("labels-dialog").close();
+}
+
+$("labels-button").addEventListener("click", openLabelsDialog);
+$("labels-cancel").addEventListener("click", closeLabelsDialog);
+$("labels-dialog-close").addEventListener("click", closeLabelsDialog);
+
+// New label: made in the label dialog, then given to the message.
+$("labels-new").addEventListener("click", () => {
+  const m = state.current;
+  if (!m) {
+    return;
+  }
+  closeLabelsDialog();
+  openLabelDialog(m.account, null, (saved) => {
+    if (state.current?.id === m.id) {
+      return busy(() => changeLabels([saved.id], []));
+    }
+  });
+});
+
+$("labels-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const m = state.current;
+  if (!m) {
+    closeLabelsDialog();
+    return;
+  }
+  const had = m.labels ?? [];
+  const ticked = [...$("labels-choices").querySelectorAll("input:checked")].map((i) => Number(i.value));
+  const add = ticked.filter((id) => !had.includes(id));
+  const remove = had.filter((id) => !ticked.includes(id));
+  if (add.length + remove.length === 0) {
+    closeLabelsDialog();
+    return;
+  }
+  $("labels-error").hidden = true;
+  $("labels-fields").disabled = true;
+  try {
+    await changeLabels(add, remove);
+  } catch (err) {
+    $("labels-error").textContent = err.message;
+    $("labels-error").hidden = false;
+    return;
+  } finally {
+    $("labels-fields").disabled = false;
+  }
+  closeLabelsDialog();
 });
 
 // --- Writing -------------------------------------------------------------------

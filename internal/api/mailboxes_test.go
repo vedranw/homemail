@@ -30,8 +30,8 @@ func TestListMailboxes(t *testing.T) {
 	// Exact JSON: field names, null for a mailbox never synced, and no
 	// internal fields such as uidvalidity or last_uid.
 	want := `{"mailboxes":[` +
-		`{"id":1,"name":"INBOX","role":"inbox","total":42,"unread":3,"last_synced_at":"2026-11-05T20:30:00Z","history_complete":false},` +
-		`{"id":2,"name":"[Gmail]/Trash","role":"trash","total":0,"unread":0,"last_synced_at":null,"history_complete":true}]}`
+		`{"id":1,"name":"INBOX","role":"inbox","total":42,"unread":3,"last_synced_at":"2026-11-05T20:30:00Z","history_complete":false,"color":""},` +
+		`{"id":2,"name":"[Gmail]/Trash","role":"trash","total":0,"unread":0,"last_synced_at":null,"history_complete":true,"color":""}]}`
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body =\n%s\nwant\n%s", got, want)
 	}

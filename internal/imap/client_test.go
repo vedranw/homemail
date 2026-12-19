@@ -384,3 +384,38 @@ func TestStatuses(t *testing.T) {
 		t.Errorf("LatestUIDs after = %v, %v; want Archive's 3", uids, err)
 	}
 }
+
+func TestCopy(t *testing.T) {
+	cfg, _ := startServer(t)
+	c, uidValidity := dialTest(t, cfg) // INBOX holds UID 1
+	ctx := context.Background()
+
+	destValidity, destUID, err := c.Copy(ctx, "INBOX", uidValidity, 1, "Archive")
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive, err := c.Select(ctx, "Archive")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if archive.NumMessages != 1 {
+		t.Errorf("Archive after the copy: %d messages, want 1", archive.NumMessages)
+	}
+	// The test server speaks IMAP4rev2, which reports where the copy went.
+	if destValidity != archive.UIDValidity || destUID != 1 {
+		t.Errorf("Copy = (%d, %d), want (%d, 1)", destValidity, destUID, archive.UIDValidity)
+	}
+	if inbox, _ := c.Select(ctx, "INBOX"); inbox.NumMessages != 1 {
+		t.Errorf("INBOX after the copy: %d messages, want the message still there", inbox.NumMessages)
+	}
+
+	if _, _, err := c.Copy(ctx, "INBOX", uidValidity, 99, "Archive"); !errors.Is(err, ErrMessageGone) {
+		t.Errorf("copying a missing message: err = %v, want ErrMessageGone", err)
+	}
+	if _, _, err := c.Copy(ctx, "INBOX", uidValidity+1, 1, "Archive"); !errors.Is(err, ErrUIDValidityChanged) {
+		t.Errorf("stale UIDVALIDITY: err = %v, want ErrUIDValidityChanged", err)
+	}
+	if _, _, err := c.Copy(ctx, "INBOX", uidValidity, 1, "Nowhere"); err == nil {
+		t.Error("copying into a mailbox that does not exist: no error")
+	}
+}

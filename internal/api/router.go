@@ -31,9 +31,11 @@ type Store interface {
 	Ping(ctx context.Context) error
 	ListMailboxes(ctx context.Context, accountID int64) ([]store.MailboxStats, error)
 	MailboxByID(ctx context.Context, id int64) (store.Mailbox, error)
+	SetMailboxColor(ctx context.Context, id int64, color string) error
 	ListMessages(ctx context.Context, mailboxID int64, limit int, after store.Cursor) ([]store.MessageSummary, error)
 	Search(ctx context.Context, accountIDs []int64, q search.Query, limit int, after store.Cursor) ([]store.SearchResult, error)
 	GetMessage(ctx context.Context, id int64) (*store.StoredMessage, error)
+	LabelsOf(ctx context.Context, id int64) ([]int64, error)
 	GetRaw(ctx context.Context, id int64) ([]byte, error)
 	AttachmentContent(ctx context.Context, messageID int64, index int) ([]byte, error)
 	SetAttachmentContent(ctx context.Context, messageID int64, index int, content []byte) error
@@ -72,6 +74,10 @@ type Actions interface {
 	ReadPart(ctx context.Context, id int64, part string, read func(io.Reader) error) error
 	DeleteForever(ctx context.Context, id int64) error
 	Empty(ctx context.Context, mailboxID int64) (int, error)
+	CreateLabel(ctx context.Context, name string) (store.Mailbox, error)
+	RenameLabel(ctx context.Context, mailboxID int64, newName string) (store.Mailbox, error)
+	DeleteLabel(ctx context.Context, mailboxID int64) error
+	ChangeLabels(ctx context.Context, id int64, add, remove []int64) (actions.LabelChange, error)
 }
 
 // Connect opens a connection to the mail server for one request. It returns
@@ -190,11 +196,15 @@ func NewRouter(o Options) *gin.Engine {
 	private.GET("/search", h.searchMessages)
 	private.POST("/search/server", h.searchServer)
 	private.POST("/mailboxes/:id/older", h.fetchOlder)
+	private.POST("/mailboxes", h.createLabel)
+	private.PATCH("/mailboxes/:id", h.updateLabel)
+	private.DELETE("/mailboxes/:id", h.deleteLabel)
 	private.POST("/mailboxes/:id/empty", h.emptyMailbox)
 	private.GET("/messages/:id", h.getMessage)
 	private.GET("/messages/:id/html", h.messageHTML)
 	private.PATCH("/messages/:id", h.updateMessage)
 	private.POST("/messages/:id/move", h.moveMessage)
+	private.PATCH("/messages/:id/labels", h.changeLabels)
 	private.DELETE("/messages/:id", h.deleteMessage)
 	private.GET("/server/mailboxes", h.listServerMailboxes)
 	private.POST("/send", h.send)

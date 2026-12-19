@@ -44,19 +44,29 @@ var (
 type Remote interface {
 	UpdateFlags(ctx context.Context, mailbox string, uidValidity, uid uint32, op imap.FlagOp, flags ...string) ([]string, error)
 	Move(ctx context.Context, mailbox string, uidValidity, uid uint32, dest string) error
+	Copy(ctx context.Context, mailbox string, uidValidity, uid uint32, dest string) (destUIDValidity, destUID uint32, err error)
 	ListMailboxes(ctx context.Context) ([]imap.MailboxInfo, error)
 	ReadPart(ctx context.Context, mailbox string, uidValidity, uid uint32, part string, read func(io.Reader) error) error
 	DeleteForever(ctx context.Context, mailbox string, uidValidity, uid uint32) error
 	Empty(ctx context.Context, mailbox string) (int, error)
+	CreateMailbox(ctx context.Context, name string) error
+	RenameMailbox(ctx context.Context, name, newName string) error
+	DeleteMailbox(ctx context.Context, name string) error
 }
 
 // Local is the part of the database the actions need.
 type Local interface {
 	GetMessageRef(ctx context.Context, id int64) (store.MessageRef, error)
+	CopiesOf(ctx context.Context, id int64) ([]store.MessageRef, error)
+	CopyMessage(ctx context.Context, from, mailboxID int64, uid uint32, flags []string, fromSearch bool) (bool, error)
+	AdoptUIDValidity(ctx context.Context, mailboxID int64, uidValidity uint32) error
 	SetFlags(ctx context.Context, mailboxID int64, uid uint32, flags []string) error
 	DeleteMessages(ctx context.Context, mailboxID int64, uids []uint32) (int, error)
 	MailboxByID(ctx context.Context, id int64) (store.Mailbox, error)
 	ClearMailbox(ctx context.Context, mailboxID int64) (int, error)
+	UpsertMailbox(ctx context.Context, accountID int64, name string) (store.Mailbox, error)
+	RenameMailbox(ctx context.Context, id int64, newName string, delim rune) error
+	DeleteMailbox(ctx context.Context, id int64) error
 }
 
 // The real types must satisfy the interfaces; this fails to compile if not.
