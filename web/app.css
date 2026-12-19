@@ -1233,8 +1233,13 @@ body.dragging-account * {
   padding: 0.3rem 0.45rem;
 }
 
+/* Only an icon: no room kept for a name after it. */
+.bulk-actions button > .icon {
+  margin: 0;
+}
+
 .bulk-actions select {
-  max-width: 8.5rem;
+  max-width: 8rem;
 }
 
 .bulk-actions button > .icon.filled {

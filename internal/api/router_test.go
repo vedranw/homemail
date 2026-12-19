@@ -596,6 +596,14 @@ func (f *fakeActions) Delete(_ context.Context, id int64) (string, error) {
 	return f.trash, nil
 }
 
+func (f *fakeActions) Archive(_ context.Context, id int64) (string, error) {
+	f.calls = append(f.calls, fmt.Sprintf("Archive %d", id))
+	if f.moveErr != nil {
+		return "", f.moveErr
+	}
+	return "[Gmail]/All Mail", nil
+}
+
 func (f *fakeActions) DeleteForever(_ context.Context, id int64) error {
 	f.calls = append(f.calls, fmt.Sprintf("DeleteForever %d", id))
 	return f.moveErr
@@ -661,6 +669,11 @@ func (f *fakeActions) DeleteOf(_ context.Context, ids []int64) ([]int64, actions
 func (f *fakeActions) SpamOf(_ context.Context, ids []int64) ([]int64, actions.Failures, string) {
 	done, failed := f.batch("SpamOf", ids)
 	return done, failed, "Spam"
+}
+
+func (f *fakeActions) ArchiveOf(_ context.Context, ids []int64) ([]int64, actions.Failures, string) {
+	done, failed := f.batch("ArchiveOf", ids)
+	return done, failed, "[Gmail]/All Mail"
 }
 
 func (f *fakeActions) DeleteForeverOf(_ context.Context, ids []int64) ([]int64, actions.Failures) {

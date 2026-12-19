@@ -25,6 +25,7 @@ func TestBatchActions(t *testing.T) {
 		{`{"ids":[5,6],"action":"delete"}`, `DeleteOf [5 6]`},
 		{`{"ids":[5,6],"action":"delete_forever"}`, `DeleteForeverOf [5 6]`},
 		{`{"ids":[5,6,5],"action":"spam"}`, `SpamOf [5 6]`}, // each once
+		{`{"ids":[5,6],"action":"archive"}`, `ArchiveOf [5 6]`},
 		{`{"ids":[5,6],"action":"labels","add":[12],"remove":[15]}`, `ChangeLabelsOf +[12] -[15] [5 6]`},
 	} {
 		db := &fakeStore{message: testMessage(), batchIDs: []int64{6}}

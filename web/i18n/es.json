@@ -74,6 +74,7 @@
   "msg.moveLabel": "Mover a otro buzón",
   "msg.moveTo": "Mover a…",
   "msg.delete": "Eliminar",
+  "msg.archive": "Archivar",
   "msg.deleteForever": "Eliminar para siempre",
   "msg.notSpam": "No es spam",
   "msg.spam": "Spam",
@@ -116,6 +117,7 @@
   "notice.deletedForever": "Eliminado para siempre.",
   "notice.notSpam": "No es spam: movido a Recibidos.",
   "notice.spam": "Movido a Spam.",
+  "notice.archived": "Archivado.",
   "reply.label": "Tu respuesta",
   "reply.to": "Responder a {address}",
   "reply.toAll": "Responder a {name} y a todos los demás de este mensaje",
@@ -290,6 +292,7 @@
   "error.already_there": "El mensaje ya está en ese buzón.",
   "error.no_trash": "El servidor de correo no tiene Papelera; mueve el mensaje a otro buzón.",
   "error.not_trash": "Solo se puede eliminar para siempre en Papelera y Spam; Eliminar mueve primero a la Papelera.",
+  "error.not_in_inbox": "El mensaje no está en la bandeja de entrada: ya está archivado.",
   "error.message_gone": "El mensaje ya no existe en el servidor de correo; sincroniza y vuelve a intentarlo.",
   "error.renumbered": "El buzón se ha renumerado en el servidor de correo; sincroniza y vuelve a intentarlo.",
   "error.message_not_found": "El mensaje ya no está aquí.",
@@ -446,6 +449,10 @@
   "bulk.spam": {
     "one": "{n} mensaje movido a spam.",
     "other": "{n} mensajes movidos a spam."
+  },
+  "bulk.archived": {
+    "one": "{n} mensaje archivado.",
+    "other": "{n} mensajes archivados."
   },
   "bulk.notSpam": {
     "one": "{n} mensaje devuelto a la bandeja de entrada.",

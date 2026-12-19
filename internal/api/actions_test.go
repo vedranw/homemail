@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/vedranw/homemail/internal/actions"
@@ -139,6 +140,33 @@ func TestDeleteMessage(t *testing.T) {
 	}
 	if got, want := rec.Body.String(), `{"id":5,"mailbox":"[Gmail]/Trash"}`; got != want {
 		t.Errorf("body = %s, want %s", got, want)
+	}
+}
+
+func TestArchiveMessage(t *testing.T) {
+	act := &fakeActions{}
+
+	rec := do(t, &fakeStore{message: testMessage()}, act, newRequest(http.MethodPost, "/api/messages/5/archive", ""))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; body %s", rec.Code, rec.Body)
+	}
+	if want := []string{"Archive 5"}; !slices.Equal(act.calls, want) {
+		t.Errorf("calls = %q, want %q", act.calls, want)
+	}
+	if got, want := rec.Body.String(), `{"id":5,"mailbox":"[Gmail]/All Mail"}`; got != want {
+		t.Errorf("body = %s, want %s", got, want)
+	}
+}
+
+func TestArchiveErrors(t *testing.T) {
+	for err, code := range map[error]string{
+		actions.ErrNotInInbox: `"not_in_inbox"`,
+	} {
+		rec := do(t, &fakeStore{message: testMessage()}, &fakeActions{moveErr: err}, newRequest(http.MethodPost, "/api/messages/5/archive", ""))
+		if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), code) {
+			t.Errorf("%v: status %d, body %s", err, rec.Code, rec.Body)
+		}
 	}
 }
 

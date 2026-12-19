@@ -165,3 +165,37 @@ func TestChangeLabelsOf(t *testing.T) {
 		t.Errorf("unknown label: done %v, failed %v", done, failed)
 	}
 }
+
+func TestArchiveOf(t *testing.T) {
+	remote, local := newFakes()
+	remote.mailboxes = gmailBoxes
+	inbox := store.MessageRef{ID: 1, AccountID: testAccount, MailboxID: 1, Role: "inbox", Mailbox: "INBOX", UID: 11, UIDValidity: 7}
+	starred := store.MessageRef{ID: 2, AccountID: testAccount, MailboxID: 4, Role: "flagged", Mailbox: "[Gmail]/Starred", UID: 21, UIDValidity: 9}
+	archived := store.MessageRef{ID: 3, AccountID: testAccount, MailboxID: 5, Role: "all", Mailbox: "[Gmail]/All Mail", UID: 31, UIDValidity: 8}
+	other := store.MessageRef{ID: 5, AccountID: testAccount, MailboxID: 1, Role: "inbox", Mailbox: "INBOX", UID: 12, UIDValidity: 7}
+	local.refs = map[int64]store.MessageRef{1: inbox, 2: starred, 3: archived, 5: other}
+	// 2 is the starred copy of 1; 3 is in no inbox.
+	local.copiesBy = map[int64][]store.MessageRef{2: {inbox, starred}, 3: {archived}}
+
+	done, failed, dest := New(remote, local, testAccount).ArchiveOf(context.Background(), []int64{1, 2, 3, 5})
+
+	if dest != "[Gmail]/All Mail" {
+		t.Errorf("dest = %q", dest)
+	}
+	slices.Sort(done)
+	if !slices.Equal(done, []int64{1, 2, 5}) || len(failed) != 1 || !errors.Is(failed[3], ErrNotInInbox) {
+		t.Errorf("done %v, failed %v; want 1, 2 and 5, and 3 not in the inbox", done, failed)
+	}
+	// One command, each message once.
+	if want := []string{"move INBOX 7 [11 12] [Gmail]/All Mail"}; !slices.Equal(remote.many, want) {
+		t.Errorf("server calls = %q, want %q", remote.many, want)
+	}
+
+	remote, local = newFakes()
+	remote.mailboxes = remote.mailboxes[:1]
+	remote.labelErr = errBoom
+	local.refs = map[int64]store.MessageRef{1: inbox}
+	if _, failed, _ := New(remote, local, testAccount).ArchiveOf(context.Background(), []int64{1}); !errors.Is(failed[1], errBoom) {
+		t.Errorf("Archive not made: %v, want boom", failed)
+	}
+}

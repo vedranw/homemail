@@ -1493,6 +1493,13 @@ function junkOf(account) {
   return state.mailboxes.find((b) => b.account === account && b.role === "junk");
 }
 
+// canArchive reports whether a message can be archived: whether it is in
+// the inbox. The server finds where to (Archive, or All Mail with Gmail),
+// and makes Archive if there is neither.
+function canArchive(role) {
+  return role === "inbox";
+}
+
 // inTrashOrSpam reports whether a message is where Delete deletes for good.
 function inTrashOrSpam(m) {
   return ["trash", "junk"].includes(mailboxOf(m)?.role);
@@ -1504,6 +1511,7 @@ function inTrashOrSpam(m) {
 function showMailboxActions(m) {
   const role = mailboxOf(m)?.role;
   setLabel($("delete"), "trash", t(inTrashOrSpam(m) ? "msg.deleteForever" : "msg.delete"));
+  $("archive").hidden = !canArchive(role);
   $("not-spam").hidden = role !== "junk";
   $("report-spam").hidden = role === "junk" || role === "trash" || !junkOf(m.account);
 }
@@ -1552,6 +1560,10 @@ $("delete").addEventListener("click", async () => {
   // No question first: Delete moves to Trash, from where the mail can be
   // taken back.
   busy(() => moveAway((id) => send("DELETE", `/api/messages/${id}`)));
+});
+// Archive: out of the inbox, into Archive or, with Gmail, All Mail.
+$("archive").addEventListener("click", () => {
+  busy(() => moveAway((id) => send("POST", `/api/messages/${id}/archive`), t("notice.archived")));
 });
 // Not spam: back to the inbox, which also teaches the server's spam filter.
 $("not-spam").addEventListener("click", () => {
@@ -1971,6 +1983,8 @@ function drawBulk() {
     });
   }
 
+  $("bulk-archive").hidden = !ms.some((m) => canArchive(rowRole(m)));
+  bulkButton("bulk-archive", "archive", t("msg.archive"));
   const roles = ms.map(rowRole);
   const forever = roles.every((r) => r === "trash" || r === "junk");
   bulkButton("bulk-delete", "trash", t(forever ? "msg.deleteForever" : "msg.delete"));
@@ -2045,7 +2059,7 @@ async function bulk(action, ids, extra = {}) {
     return;
   }
   const result = await send("POST", "/api/messages/batch", { ids, action, ...extra });
-  const leaves = ["move", "delete", "delete_forever", "spam"].includes(action);
+  const leaves = ["move", "archive", "delete", "delete_forever", "spam"].includes(action);
   let leftOpen = false;
   for (const d of result.done) {
     if (leaves || d.gone) {
@@ -2095,6 +2109,8 @@ function bulkNotice(action, extra, n) {
       return t("bulk.deletedForever", { n });
     case "spam":
       return t("bulk.spam", { n });
+    case "archive":
+      return t("bulk.archived", { n });
     default:
       return t("bulk.changed", { n });
   }
@@ -2146,6 +2162,13 @@ $("bulk-delete").addEventListener("click", async () => {
   }
   // To Trash, from where they can be taken back; those already there stay.
   bulkBusy(() => bulk("delete", ms.filter((m) => rowRole(m) !== "trash").map((m) => m.id)));
+});
+// Only those in the inbox; the others stay ticked.
+$("bulk-archive").addEventListener("click", () => {
+  const ids = tickedMessages()
+    .filter((m) => canArchive(rowRole(m)))
+    .map((m) => m.id);
+  bulkBusy(() => bulk("archive", ids));
 });
 $("bulk-spam").addEventListener("click", () => {
   const ms = tickedMessages();

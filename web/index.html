@@ -249,6 +249,7 @@
             <option value="" data-i18n="msg.moveTo">Move to…</option>
           </select>
         </span>
+        <button id="bulk-archive" data-testid="bulk-archive-button" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg></button>
         <button id="bulk-delete" data-testid="bulk-delete-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
         <button id="bulk-spam" data-testid="bulk-spam-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-spam"/></svg></button>
       </span>
@@ -278,6 +279,8 @@
             <option value="" data-i18n="msg.moveTo">Move to…</option>
           </select>
         </span>
+        <!-- Only in the inbox. -->
+        <button id="archive" data-testid="archive-button" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg><span data-i18n="msg.archive">Archive</span></button>
         <button id="delete" data-testid="delete-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg><span data-i18n="msg.delete">Delete</span></button>
         <!-- Not spam in Spam; Spam everywhere else but Trash. -->
         <button id="not-spam" data-testid="not-spam-button" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><span data-i18n="msg.notSpam">Not spam</span></button>

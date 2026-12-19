@@ -75,6 +75,7 @@ type Actions interface {
 	SetFlag(ctx context.Context, id int64, flag string, on bool) error
 	Move(ctx context.Context, id int64, dest string) error
 	Delete(ctx context.Context, id int64) (string, error)
+	Archive(ctx context.Context, id int64) (string, error)
 	Mailboxes(ctx context.Context) ([]imap.MailboxInfo, error)
 	ReadPart(ctx context.Context, id int64, part string, read func(io.Reader) error) error
 	DeleteForever(ctx context.Context, id int64) error
@@ -88,6 +89,7 @@ type Actions interface {
 	MoveOf(ctx context.Context, ids []int64, dest string) ([]int64, actions.Failures)
 	DeleteOf(ctx context.Context, ids []int64) ([]int64, actions.Failures, string)
 	SpamOf(ctx context.Context, ids []int64) ([]int64, actions.Failures, string)
+	ArchiveOf(ctx context.Context, ids []int64) ([]int64, actions.Failures, string)
 	DeleteForeverOf(ctx context.Context, ids []int64) ([]int64, actions.Failures)
 	ChangeLabelsOf(ctx context.Context, ids []int64, add, remove []int64) (map[int64]actions.LabelChange, actions.Failures)
 }
@@ -234,6 +236,7 @@ func NewRouter(o Options) *gin.Engine {
 	private.GET("/messages/:id/html", h.messageHTML)
 	private.PATCH("/messages/:id", h.updateMessage)
 	private.POST("/messages/:id/move", h.moveMessage)
+	private.POST("/messages/:id/archive", h.archiveMessage)
 	private.PATCH("/messages/:id/labels", h.changeLabels)
 	private.POST("/messages/batch", h.batchMessages)
 	private.DELETE("/messages/:id", h.deleteMessage)

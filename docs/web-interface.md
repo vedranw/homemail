@@ -69,6 +69,11 @@ Opening a message marks it as read. Its toolbar marks it unread again, stars
 it, moves it to another mailbox or deletes it (to Trash), and Spam moves it
 to the spam mailbox.
 
+- In the **Inbox**, Archive takes it out of the inbox without deleting it:
+  to the server's Archive mailbox, or with Gmail to All Mail, which only
+  takes its Inbox label away (it keeps its star and other labels). A server
+  with neither gets a mailbox named Archive the first time.
+
 - In **Trash and Spam**, Delete forever deletes it on the mail server for
   good, after asking. The list's head there has Empty Trash or Empty Spam,
   which deletes every message there for good, also older ones not stored here.
@@ -82,8 +87,8 @@ Read and starred show at once and are undone if the mail server refuses.
 Each line of the list has a tick box. Shift+click ticks every line between
 it and the one ticked before, and the box at the top ticks every line
 loaded so far. While anything is ticked, a bar takes the place of the
-list's head: mark read or unread, star or unstar, labels, Move to, Delete
-and Spam, for all of them in one go, and × or Escape unticks them. In the
+list's head: mark read or unread, star or unstar, labels, Move to, Archive
+(for those in the inbox), Delete and Spam, for all of them in one go, and × or Escape unticks them. In the
 labels, a label only some of them have shows a dash; left so, it stays as
 it is on each. Move to and labels are there while the ticked messages are
 of one account. In Trash and Spam Delete deletes for good, after asking,

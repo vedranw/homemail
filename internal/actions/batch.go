@@ -145,6 +145,45 @@ func (a *Actions) SpamOf(ctx context.Context, ids []int64) ([]int64, Failures, s
 	return done, failed, junk
 }
 
+// ArchiveOf archives several messages, like Archive one, and returns the
+// ids of those archived (the ids asked about, not those of their copies in
+// the inbox) and where they went.
+func (a *Actions) ArchiveOf(ctx context.Context, ids []int64) ([]int64, Failures, string) {
+	failed := Failures{}
+	asked := map[int64][]int64{} // the inbox copy's id: the ids asked about
+	var inbox []int64
+	for _, id := range ids {
+		ref, err := a.inboxCopy(ctx, id)
+		if err != nil {
+			failed[id] = err
+			continue
+		}
+		if _, seen := asked[ref.ID]; !seen {
+			inbox = append(inbox, ref.ID)
+		}
+		asked[ref.ID] = append(asked[ref.ID], id)
+	}
+	if len(inbox) == 0 {
+		return nil, failed, ""
+	}
+	var dest string
+	moved, more := a.moveOf(ctx, inbox, func(boxes []imap.MailboxInfo) (string, error) {
+		var err error
+		dest, err = a.archiveMailbox(ctx, boxes)
+		return dest, err
+	})
+	var done []int64
+	for _, id := range moved {
+		done = append(done, asked[id]...)
+	}
+	for id, err := range more {
+		for _, orig := range asked[id] {
+			failed[orig] = err
+		}
+	}
+	return done, failed, dest
+}
+
 // moveOf moves the messages to the mailbox that where picks from the
 // server's, group by group, and forgets them here.
 func (a *Actions) moveOf(ctx context.Context, ids []int64, where func([]imap.MailboxInfo) (string, error)) ([]int64, Failures) {

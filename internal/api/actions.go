@@ -125,6 +125,33 @@ func (h *handler) moveMessage(c *gin.Context) {
 	c.JSON(http.StatusOK, movedResponse{ID: msg.ID, Mailbox: req.Mailbox})
 }
 
+// archiveMessage answers POST /api/messages/:id/archive: the message leaves
+// the inbox for the server's Archive mailbox, or with Gmail All Mail, which
+// takes only its Inbox label away; a server with neither gets a mailbox
+// named Archive. The message may be its copy in another
+// mailbox, Starred for example; it is the one in the inbox that goes. The
+// answer says where it went, as for a move; 409 if it is in no inbox.
+func (h *handler) archiveMessage(c *gin.Context) {
+	msg, a, ok := h.loadMessage(c)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), actionTimeout)
+	defer cancel()
+	act, closeConn, ok := h.openConnection(ctx, c, a)
+	if !ok {
+		return
+	}
+	defer closeConn()
+
+	dest, err := act.Archive(ctx, msg.ID)
+	if err != nil {
+		h.actionError(c, "archive message", err)
+		return
+	}
+	c.JSON(http.StatusOK, movedResponse{ID: msg.ID, Mailbox: dest})
+}
+
 // deleteMessage answers DELETE /api/messages/:id by moving the message to
 // the server's Trash mailbox, from where it can still be recovered. With
 // ?forever=1, a message in Trash or Spam is deleted for good instead, which
@@ -272,6 +299,8 @@ func actionFailure(err error) (status int, code, msg string, known bool) {
 		return http.StatusConflict, "no_trash", actions.ErrNoTrash.Error(), true
 	case errors.Is(err, actions.ErrNotTrash):
 		return http.StatusConflict, "not_trash", actions.ErrNotTrash.Error(), true
+	case errors.Is(err, actions.ErrNotInInbox):
+		return http.StatusConflict, "not_in_inbox", actions.ErrNotInInbox.Error(), true
 	case errors.Is(err, actions.ErrInvalidLabel):
 		// The reason (empty, too long, ...) is in err; the code says enough.
 		return http.StatusBadRequest, "invalid_label_name", err.Error(), true

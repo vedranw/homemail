@@ -172,11 +172,12 @@ type fakeLocal struct {
 
 	labelCalls []string // UpsertMailbox, RenameMailbox, DeleteMailbox calls
 
-	boxes     map[int64]store.Mailbox // MailboxByID, besides mailbox
-	copiesOf  []store.MessageRef      // what CopiesOf answers
-	copied    []string                // CopyMessage calls: from, mailbox, uid
-	deletedIn []int64                 // the mailbox of each DeleteMessages call
-	adopted   []string                // AdoptUIDValidity calls: mailbox, uidvalidity
+	boxes     map[int64]store.Mailbox      // MailboxByID, besides mailbox
+	copiesOf  []store.MessageRef           // what CopiesOf answers
+	copiesBy  map[int64][]store.MessageRef // what CopiesOf answers by id, instead of copiesOf
+	copied    []string                     // CopyMessage calls: from, mailbox, uid
+	deletedIn []int64                      // the mailbox of each DeleteMessages call
+	adopted   []string                     // AdoptUIDValidity calls: mailbox, uidvalidity
 
 	refs     map[int64]store.MessageRef // GetMessageRef by id, instead of ref
 	setFlags []string                   // SetFlags calls: mailbox, uid
@@ -187,7 +188,10 @@ func (f *fakeLocal) AdoptUIDValidity(_ context.Context, mailboxID int64, uidVali
 	return nil
 }
 
-func (f *fakeLocal) CopiesOf(context.Context, int64) ([]store.MessageRef, error) {
+func (f *fakeLocal) CopiesOf(_ context.Context, id int64) ([]store.MessageRef, error) {
+	if c, ok := f.copiesBy[id]; ok {
+		return slices.Clone(c), nil
+	}
 	return slices.Clone(f.copiesOf), nil
 }
 
@@ -619,5 +623,121 @@ func TestEmpty(t *testing.T) {
 				t.Errorf("n %d, server %v, local %v", n, remote.emptied, local.cleared)
 			}
 		})
+	}
+}
+
+// gmailBoxes are the mailboxes of a Gmail account, as far as archiving goes.
+var gmailBoxes = []imap.MailboxInfo{
+	{Name: "INBOX"},
+	{Name: "[Gmail]", Attrs: []string{`\Noselect`}},
+	{Name: "[Gmail]/All Mail", Attrs: []string{`\All`}},
+	{Name: "[Gmail]/Starred", Attrs: []string{`\Flagged`}},
+	{Name: "[Gmail]/Trash", Attrs: []string{`\Trash`}},
+}
+
+func TestArchiveOnGmailMovesToAllMail(t *testing.T) {
+	remote, local := newFakes()
+	remote.mailboxes = gmailBoxes
+	local.ref.Role = "inbox"
+
+	dest, err := New(remote, local, testAccount).Archive(context.Background(), 3)
+
+	if err != nil || dest != "[Gmail]/All Mail" {
+		t.Fatalf("Archive = %q, %v; want [Gmail]/All Mail", dest, err)
+	}
+	if want := []moveCall{{"INBOX", 7, 1118, "[Gmail]/All Mail"}}; !slices.Equal(remote.moves, want) {
+		t.Errorf("server moves = %+v, want %+v", remote.moves, want)
+	}
+	if !slices.Equal(local.deleted, []uint32{1118}) {
+		t.Errorf("forgot %v here, want 1118", local.deleted)
+	}
+}
+
+func TestArchivePrefersTheArchiveMailbox(t *testing.T) {
+	remote, local := newFakes()
+	remote.mailboxes = []imap.MailboxInfo{
+		{Name: "INBOX"},
+		{Name: "All", Attrs: []string{`\All`}},
+		{Name: "Old mail", Attrs: []string{`\Archive`}},
+	}
+	local.ref.Role = "inbox"
+
+	if dest, err := New(remote, local, testAccount).Archive(context.Background(), 3); err != nil || dest != "Old mail" {
+		t.Errorf("Archive = %q, %v; want Old mail", dest, err)
+	}
+}
+
+// Archiving a message shown in Starred moves its copy in the inbox: moving
+// the one in Starred would only take its star away.
+func TestArchiveMovesTheCopyInTheInbox(t *testing.T) {
+	remote, local := newFakes()
+	remote.mailboxes = gmailBoxes
+	local.ref = store.MessageRef{ID: 3, AccountID: testAccount, MailboxID: 4, Role: "flagged", Mailbox: "[Gmail]/Starred", UID: 20, UIDValidity: 9}
+	local.copiesOf = []store.MessageRef{
+		local.ref,
+		{ID: 8, AccountID: testAccount, MailboxID: 1, Role: "inbox", Mailbox: "INBOX", UID: 50, UIDValidity: 7},
+	}
+
+	if _, err := New(remote, local, testAccount).Archive(context.Background(), 3); err != nil {
+		t.Fatal(err)
+	}
+	if want := []moveCall{{"INBOX", 7, 50, "[Gmail]/All Mail"}}; !slices.Equal(remote.moves, want) {
+		t.Errorf("server moves = %+v, want %+v", remote.moves, want)
+	}
+	if !slices.Equal(local.deletedIn, []int64{1}) || !slices.Equal(local.deleted, []uint32{50}) {
+		t.Errorf("forgot %v in %v, want 50 in the inbox", local.deleted, local.deletedIn)
+	}
+}
+
+func TestArchiveRefuses(t *testing.T) {
+	// Not in the inbox: archived already.
+	remote, local := newFakes()
+	remote.mailboxes = gmailBoxes
+	local.ref.Role = "all"
+	local.copiesOf = []store.MessageRef{local.ref}
+	if _, err := New(remote, local, testAccount).Archive(context.Background(), 3); !errors.Is(err, ErrNotInInbox) {
+		t.Errorf("archived already: %v, want ErrNotInInbox", err)
+	}
+
+	if len(remote.moves) != 0 {
+		t.Errorf("server moves = %+v, want none", remote.moves)
+	}
+}
+
+// A server that marks no mailbox for it archives to one named Archive,
+// made if it has none.
+func TestArchiveWithoutSpecialUse(t *testing.T) {
+	remote, local := newFakes() // has "Archive", unmarked
+	local.ref.Role = "inbox"
+	if dest, err := New(remote, local, testAccount).Archive(context.Background(), 3); err != nil || dest != "Archive" {
+		t.Errorf("Archive = %q, %v; want Archive", dest, err)
+	}
+	if len(remote.labelCalls) != 0 {
+		t.Errorf("made %q, want nothing", remote.labelCalls)
+	}
+
+	remote, local = newFakes()
+	remote.mailboxes = []imap.MailboxInfo{{Name: "INBOX"}, {Name: "Trash", Attrs: []string{`\Trash`}}}
+	local.ref.Role = "inbox"
+	if dest, err := New(remote, local, testAccount).Archive(context.Background(), 3); err != nil || dest != "Archive" {
+		t.Errorf("Archive = %q, %v; want Archive", dest, err)
+	}
+	if want := []string{"create Archive"}; !slices.Equal(remote.labelCalls, want) {
+		t.Errorf("server calls = %q, want %q", remote.labelCalls, want)
+	}
+	if want := []string{"upsert 4 Archive"}; !slices.Equal(local.labelCalls, want) {
+		t.Errorf("here = %q, want %q", local.labelCalls, want)
+	}
+	if want := []moveCall{{"INBOX", 7, 1118, "Archive"}}; !slices.Equal(remote.moves, want) {
+		t.Errorf("server moves = %+v, want %+v", remote.moves, want)
+	}
+
+	// Making it fails: nothing moves.
+	remote, local = newFakes()
+	remote.mailboxes = remote.mailboxes[:1]
+	remote.labelErr = errBoom
+	local.ref.Role = "inbox"
+	if _, err := New(remote, local, testAccount).Archive(context.Background(), 3); !errors.Is(err, errBoom) || len(remote.moves) != 0 {
+		t.Errorf("err %v, moves %+v; want boom and no move", err, remote.moves)
 	}
 }

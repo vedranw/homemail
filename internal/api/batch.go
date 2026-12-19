@@ -23,7 +23,7 @@ const maxBatch = 200
 const batchTimeout = 2 * time.Minute
 
 // batchActions are what POST /api/messages/batch can do.
-var batchActions = []string{"read", "unread", "star", "unstar", "move", "delete", "delete_forever", "spam", "labels"}
+var batchActions = []string{"read", "unread", "star", "unstar", "move", "archive", "delete", "delete_forever", "spam", "labels"}
 
 // batchRequest is the body of POST /api/messages/batch.
 type batchRequest struct {
@@ -184,6 +184,8 @@ func runBatch(ctx context.Context, act Actions, req *batchRequest, ids []int64) 
 		done, failed = act.DeleteForeverOf(ctx, ids)
 	case "spam":
 		done, failed, _ = act.SpamOf(ctx, ids)
+	case "archive":
+		done, failed, _ = act.ArchiveOf(ctx, ids)
 	case "labels":
 		changes, failed := act.ChangeLabelsOf(ctx, ids, req.Add, req.Remove)
 		var list []batchDone

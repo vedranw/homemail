@@ -77,6 +77,7 @@
   "msg.moveLabel": "Déplacer vers une autre boîte",
   "msg.moveTo": "Déplacer vers…",
   "msg.delete": "Supprimer",
+  "msg.archive": "Archiver",
   "msg.deleteForever": "Supprimer définitivement",
   "msg.notSpam": "Pas un spam",
   "msg.spam": "Spam",
@@ -119,6 +120,7 @@
   "notice.deletedForever": "Supprimé définitivement.",
   "notice.notSpam": "Pas un spam : déplacé dans la boîte de réception.",
   "notice.spam": "Déplacé dans Spam.",
+  "notice.archived": "Archivé.",
   "reply.label": "Votre réponse",
   "reply.to": "Répondre à {address}",
   "reply.toAll": "Répondre à {name} et à tous les autres destinataires de ce message",
@@ -296,6 +298,7 @@
   "error.already_there": "Le message est déjà dans cette boîte.",
   "error.no_trash": "Le serveur de messagerie n'a pas de corbeille ; déplacez plutôt le message dans une autre boîte.",
   "error.not_trash": "On ne peut supprimer définitivement que dans la corbeille et le spam ; Supprimer déplace d'abord vers la corbeille.",
+  "error.not_in_inbox": "Le message n'est pas dans la boîte de réception : il est déjà archivé.",
   "error.message_gone": "Le message n'existe plus sur le serveur de messagerie ; synchronisez, puis réessayez.",
   "error.renumbered": "La boîte a été renumérotée sur le serveur de messagerie ; synchronisez, puis réessayez.",
   "error.message_not_found": "Le message n'est plus ici.",
@@ -452,6 +455,10 @@
   "bulk.spam": {
     "one": "{n} message déplacé dans les spams.",
     "other": "{n} messages déplacés dans les spams."
+  },
+  "bulk.archived": {
+    "one": "{n} message archivé.",
+    "other": "{n} messages archivés."
   },
   "bulk.notSpam": {
     "one": "{n} message remis dans la boîte de réception.",

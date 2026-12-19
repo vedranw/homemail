@@ -79,6 +79,7 @@
   "msg.moveLabel": "Premjesti u drugi pretinac",
   "msg.moveTo": "Premjesti u…",
   "msg.delete": "Izbriši",
+  "msg.archive": "Arhiviraj",
   "msg.deleteForever": "Izbriši zauvijek",
   "msg.notSpam": "Nije spam",
   "msg.spam": "Spam",
@@ -123,6 +124,7 @@
   "notice.deletedForever": "Zauvijek izbrisano.",
   "notice.notSpam": "Nije spam: premješteno u pristiglu poštu.",
   "notice.spam": "Premješteno u Spam.",
+  "notice.archived": "Arhivirano.",
   "reply.label": "Vaš odgovor",
   "reply.to": "Odgovor za {address}",
   "reply.toAll": "Odgovor za {name} i sve ostale na ovoj poruci",
@@ -308,6 +310,7 @@
   "error.already_there": "Poruka je već u tom pretincu.",
   "error.no_trash": "Poslužitelj pošte nema Otpad; premjestite poruku u neki drugi pretinac.",
   "error.not_trash": "Trajno se može brisati samo iz Otpada i Spama; Izbriši najprije premješta u Otpad.",
+  "error.not_in_inbox": "Poruka nije u pristigloj pošti: već je arhivirana.",
   "error.message_gone": "Poruka više ne postoji na poslužitelju pošte; sinkronizirajte pa pokušajte ponovno.",
   "error.renumbered": "Pretinac je na poslužitelju pošte prenumeriran; sinkronizirajte pa pokušajte ponovno.",
   "error.message_not_found": "Poruke više nema ovdje.",
@@ -472,6 +475,11 @@
     "one": "{n} poruka premještena je u Spam.",
     "few": "{n} poruke premještene su u Spam.",
     "other": "{n} poruka premješteno je u Spam."
+  },
+  "bulk.archived": {
+    "one": "{n} poruka arhivirana je.",
+    "few": "{n} poruke arhivirane su.",
+    "other": "{n} poruka arhivirano je."
   },
   "bulk.notSpam": {
     "one": "{n} poruka vraćena je u Pristiglu poštu.",

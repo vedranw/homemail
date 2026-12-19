@@ -38,6 +38,9 @@ var (
 	// ErrNotTrash means deleting for good was asked for outside Trash and
 	// Spam, where Delete moves to Trash instead.
 	ErrNotTrash = errors.New("only Trash and Spam can be deleted from for good; Delete moves to Trash first")
+	// ErrNotInInbox means archiving was asked for a message that is not in
+	// the inbox: it is archived already, or never was there.
+	ErrNotInInbox = errors.New("the message is not in the inbox")
 )
 
 // Remote is the part of an IMAP connection the actions need.
@@ -194,6 +197,88 @@ func (a *Actions) Delete(ctx context.Context, id int64) (string, error) {
 		return "", err
 	}
 	return trash, nil
+}
+
+// Archive takes the message out of the inbox and returns where it went:
+// the mailbox the server marks \Archive, or else All Mail (\All). With
+// Gmail that takes the Inbox label away and leaves the others, as archiving
+// there does. A server that marks neither gets a mailbox named Archive,
+// made the first time if it has none. The message may be any copy of it, in Starred for example:
+// it is always the copy in the inbox that moves, since moving the one in
+// Starred would only take its star away.
+func (a *Actions) Archive(ctx context.Context, id int64) (string, error) {
+	ref, err := a.inboxCopy(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	boxes, err := a.remote.ListMailboxes(ctx)
+	if err != nil {
+		return "", err
+	}
+	dest, err := a.archiveMailbox(ctx, boxes)
+	if err != nil {
+		return "", err
+	}
+	if err := a.move(ctx, ref, dest); err != nil {
+		return "", err
+	}
+	return dest, nil
+}
+
+// inboxCopy returns where the message with the local id is in the inbox:
+// the message itself, or a copy of it (see store.CopiesOf).
+func (a *Actions) inboxCopy(ctx context.Context, id int64) (store.MessageRef, error) {
+	ref, err := a.messageRef(ctx, id)
+	if err != nil {
+		return store.MessageRef{}, err
+	}
+	if ref.Role == "inbox" {
+		return ref, nil
+	}
+	copies, err := a.local.CopiesOf(ctx, id)
+	if err != nil {
+		return store.MessageRef{}, err
+	}
+	for _, c := range copies {
+		if c.Role == "inbox" {
+			return c, nil
+		}
+	}
+	return store.MessageRef{}, fmt.Errorf("message %d: %w", id, ErrNotInInbox)
+}
+
+// archiveName is the mailbox archived to on a server that marks none for
+// it, as Thunderbird and most others name it.
+const archiveName = "Archive"
+
+// archiveMailbox returns the mailbox to archive to: the one marked
+// \Archive, or else the one marked \All, or else one named Archive. If
+// there is none of them, it makes Archive, on the server and here.
+func (a *Actions) archiveMailbox(ctx context.Context, boxes []imap.MailboxInfo) (string, error) {
+	all, named := "", ""
+	for _, b := range boxes {
+		switch {
+		case b.Role() == "archive":
+			return b.Name, nil
+		case b.Role() == "all":
+			all = b.Name
+		case strings.EqualFold(b.Name, archiveName) && canHoldMessages(boxes, b.Name):
+			named = b.Name
+		}
+	}
+	switch {
+	case all != "":
+		return all, nil
+	case named != "":
+		return named, nil
+	}
+	if err := a.remote.CreateMailbox(ctx, archiveName); err != nil {
+		return "", fmt.Errorf("make %s: %w", archiveName, err)
+	}
+	if _, err := a.local.UpsertMailbox(ctx, a.accountID, archiveName); err != nil {
+		return "", fmt.Errorf("%s made on the server but not here (run sync): %w", archiveName, err)
+	}
+	return archiveName, nil
 }
 
 // forGood reports whether a mailbox is one whose messages may be deleted for

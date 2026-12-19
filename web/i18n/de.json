@@ -74,6 +74,7 @@
   "msg.moveLabel": "In ein anderes Postfach verschieben",
   "msg.moveTo": "Verschieben nach…",
   "msg.delete": "Löschen",
+  "msg.archive": "Archivieren",
   "msg.deleteForever": "Endgültig löschen",
   "msg.notSpam": "Kein Spam",
   "msg.spam": "Spam",
@@ -116,6 +117,7 @@
   "notice.deletedForever": "Endgültig gelöscht.",
   "notice.notSpam": "Kein Spam: in den Posteingang verschoben.",
   "notice.spam": "In Spam verschoben.",
+  "notice.archived": "Archiviert.",
   "reply.label": "Ihre Antwort",
   "reply.to": "Antwort an {address}",
   "reply.toAll": "Antwort an {name} und alle anderen Empfänger dieser Nachricht",
@@ -287,6 +289,7 @@
   "error.already_there": "Die Nachricht ist bereits in diesem Postfach.",
   "error.no_trash": "Der Mailserver hat keinen Papierkorb; verschieben Sie die Nachricht stattdessen in ein anderes Postfach.",
   "error.not_trash": "Endgültig löschen geht nur im Papierkorb und im Spam; Löschen verschiebt zuerst in den Papierkorb.",
+  "error.not_in_inbox": "Die Nachricht ist nicht im Posteingang: Sie ist schon archiviert.",
   "error.message_gone": "Die Nachricht gibt es auf dem Mailserver nicht mehr; synchronisieren Sie und versuchen Sie es erneut.",
   "error.renumbered": "Das Postfach wurde auf dem Mailserver neu nummeriert; synchronisieren Sie und versuchen Sie es erneut.",
   "error.message_not_found": "Die Nachricht ist nicht mehr hier.",
@@ -443,6 +446,10 @@
   "bulk.spam": {
     "one": "{n} Nachricht in den Spam verschoben.",
     "other": "{n} Nachrichten in den Spam verschoben."
+  },
+  "bulk.archived": {
+    "one": "{n} Nachricht archiviert.",
+    "other": "{n} Nachrichten archiviert."
   },
   "bulk.notSpam": {
     "one": "{n} Nachricht zurück in den Posteingang verschoben.",

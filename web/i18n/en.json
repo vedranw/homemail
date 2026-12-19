@@ -74,6 +74,7 @@
   "msg.moveLabel": "Move to another mailbox",
   "msg.moveTo": "Move to…",
   "msg.delete": "Delete",
+  "msg.archive": "Archive",
   "msg.deleteForever": "Delete forever",
   "msg.notSpam": "Not spam",
   "msg.spam": "Spam",
@@ -116,6 +117,7 @@
   "notice.deletedForever": "Deleted forever.",
   "notice.notSpam": "Not spam: moved to the inbox.",
   "notice.spam": "Moved to Spam.",
+  "notice.archived": "Archived.",
   "reply.label": "Your answer",
   "reply.to": "Reply to {address}",
   "reply.toAll": "Reply to {name} and everyone else on this message",
@@ -287,6 +289,7 @@
   "error.already_there": "The message is already in that mailbox.",
   "error.no_trash": "The mail server has no Trash; move the message to another mailbox instead.",
   "error.not_trash": "Only Trash and Spam can be deleted from for good; Delete moves to Trash first.",
+  "error.not_in_inbox": "The message is not in the inbox: it is archived already.",
   "error.message_gone": "The message no longer exists on the mail server; sync, then try again.",
   "error.renumbered": "The mailbox was renumbered on the mail server; sync, then try again.",
   "error.message_not_found": "The message is not here any more.",
@@ -443,6 +446,10 @@
   "bulk.spam": {
     "one": "{n} message moved to Spam.",
     "other": "{n} messages moved to Spam."
+  },
+  "bulk.archived": {
+    "one": "{n} message archived.",
+    "other": "{n} messages archived."
   },
   "bulk.notSpam": {
     "one": "{n} message moved back to the inbox.",
