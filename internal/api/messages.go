@@ -19,7 +19,9 @@ const (
 )
 
 // listMessages answers GET /api/mailboxes/:id/messages?limit=50&cursor=...
-// with one page of message summaries, newest first. If there are more,
+// with one page of message summaries, newest first. With ?archived=1, of
+// All Mail only, only the archived ones: those in no inbox, Sent, Drafts,
+// Spam or Trash, which Gmail shows in no mailbox of their own. If there are more,
 // next_cursor is the value to send as cursor for the next page. end_cursor
 // is the same place, also on the last page, for after older messages have
 // been fetched from the server (see fetchOlder).
@@ -33,35 +35,52 @@ func (h *handler) listMessages(c *gin.Context) {
 		return
 	}
 
+	archived := false
+	if v := c.Query("archived"); v != "" {
+		var err error
+		if archived, err = strconv.ParseBool(v); err != nil {
+			abortWithError(c, http.StatusBadRequest, "archived must be 0 or 1")
+			return
+		}
+	}
+
 	ctx := c.Request.Context()
-	_, a, ok := h.loadMailbox(c, mailboxID)
+	mb, a, ok := h.loadMailbox(c, mailboxID)
 	if !ok {
 		return
+	}
+	list := h.db.ListMessages
+	if archived {
+		if mb.Role != "all" {
+			abortWithError(c, http.StatusBadRequest, "archived is for All Mail only")
+			return
+		}
+		list = h.db.ListArchived
 	}
 
 	// Ask for one message more than the page holds: if it comes back, there
 	// is a next page. This avoids handing out a cursor to an empty page.
-	list, err := h.db.ListMessages(ctx, mailboxID, limit+1, after)
+	page, err := list(ctx, mailboxID, limit+1, after)
 	if err != nil {
 		h.internalError(c, "list messages", err)
 		return
 	}
 
 	var next, end *string // null in JSON
-	more := len(list) > limit
+	more := len(page) > limit
 	if more {
-		list = list[:limit]
+		page = page[:limit]
 	}
-	if len(list) > 0 {
-		cur := encodeCursor(list[len(list)-1].Cursor())
+	if len(page) > 0 {
+		cur := encodeCursor(page[len(page)-1].Cursor())
 		end = &cur
 		if more {
 			next = &cur
 		}
 	}
 
-	resp := messagesResponse{Messages: make([]messageSummaryDTO, 0, len(list)), NextCursor: next, EndCursor: end}
-	for _, m := range list {
+	resp := messagesResponse{Messages: make([]messageSummaryDTO, 0, len(page)), NextCursor: next, EndCursor: end}
+	for _, m := range page {
 		resp.Messages = append(resp.Messages, toMessageSummaryDTO(m, a.Self))
 	}
 	c.JSON(http.StatusOK, resp)

@@ -207,6 +207,31 @@ func (s *Store) saveMessage(ctx context.Context, mailboxID int64, uid uint32, ra
 // Unlike LIMIT/OFFSET, this does not skip or repeat messages when new mail
 // arrives between two pages, and a deep page costs as little as the first.
 func (s *Store) ListMessages(ctx context.Context, mailboxID int64, limit int, after Cursor) ([]MessageSummary, error) {
+	return s.listMessages(ctx, mailboxID, limit, after, "")
+}
+
+// notElsewhere keeps the messages of a mailbox that have no copy (see
+// CopiesOf) in their account's inbox, Sent or Drafts, nor in Spam or Trash.
+// In Gmail's All Mail that is the archived mail. A message without a
+// Message-ID cannot be recognised elsewhere, and stays.
+const notElsewhere = `
+		AND NOT (m.message_id <> '' AND EXISTS (
+		    SELECT 1 FROM messages c
+		    JOIN mailboxes b ON b.id = c.mailbox_id
+		    WHERE b.account_id = (SELECT account_id FROM mailboxes WHERE id = $1)
+		      AND b.role IN ('inbox', 'sent', 'drafts', 'junk', 'trash')
+		      AND c.message_id = m.message_id
+		      AND c.server_size = m.server_size AND c.server_date = m.server_date))`
+
+// ListArchived lists like ListMessages the messages of the mailbox that
+// are nowhere else but in labels: with Gmail's All Mail, the archived ones,
+// which Gmail shows in no mailbox of their own.
+func (s *Store) ListArchived(ctx context.Context, mailboxID int64, limit int, after Cursor) ([]MessageSummary, error) {
+	return s.listMessages(ctx, mailboxID, limit, after, notElsewhere)
+}
+
+// listMessages is ListMessages, with more conditions on the messages m.
+func (s *Store) listMessages(ctx context.Context, mailboxID int64, limit int, after Cursor, where string) ([]MessageSummary, error) {
 	if limit <= 0 {
 		return nil, fmt.Errorf("list messages: invalid limit %d", limit)
 	}
@@ -221,7 +246,7 @@ func (s *Store) ListMessages(ctx context.Context, mailboxID int64, limit int, af
 		           WHERE mb.id = m.mailbox_id AND r.message_id = m.message_id),
 		       ` + labelsColumn("m") + `
 		FROM messages m
-		WHERE mailbox_id = $1 AND NOT from_search`
+		WHERE mailbox_id = $1 AND NOT from_search` + where
 	args := []any{mailboxID, limit}
 	if after.ID != 0 {
 		var sentAt *time.Time // nil becomes NULL, which COALESCE turns into -infinity

@@ -3,6 +3,7 @@ package imap
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	goimap "github.com/emersion/go-imap/v2"
@@ -68,7 +69,55 @@ func (c *Client) ListMailboxes(ctx context.Context) ([]MailboxInfo, error) {
 		}
 		out = append(out, MailboxInfo{Name: l.Mailbox, Attrs: attrs, Delim: l.Delim})
 	}
+	markArchive(out)
 	return out, nil
+}
+
+// archiveName is what mail programs call the mailbox for archived mail on a
+// server that marks none for it: Thunderbird, Apple Mail and most others.
+const archiveName = "Archive"
+
+// markArchive marks the mailbox named Archive \Archive, if the server
+// marks no mailbox \Archive or \All: without SPECIAL-USE (RFC 6154) that
+// is where archived mail goes, and it is no label of the user's.
+func markArchive(boxes []MailboxInfo) {
+	for _, b := range boxes {
+		if r := b.Role(); r == "archive" || r == "all" {
+			return
+		}
+	}
+	name := ArchiveName(boxes)
+	for i, b := range boxes {
+		if b.Name == name && b.Selectable() {
+			boxes[i].Attrs = append(slices.Clone(b.Attrs), `\Archive`)
+			return
+		}
+	}
+}
+
+// ArchiveName is the name a mailbox for archived mail has, or gets, on a
+// server that marks none: Archive, or INBOX.Archive on a server that keeps
+// every mailbox under INBOX (Courier, some Dovecot setups).
+func ArchiveName(boxes []MailboxInfo) string {
+	prefix := ""
+	for _, b := range boxes {
+		if strings.EqualFold(b.Name, "INBOX") {
+			if b.Delim != 0 {
+				prefix = "INBOX" + string(b.Delim)
+			}
+			break
+		}
+	}
+	under := prefix != ""
+	for _, b := range boxes {
+		if !strings.EqualFold(b.Name, "INBOX") && !strings.HasPrefix(b.Name, prefix) {
+			under = false
+		}
+	}
+	if under && len(boxes) > 1 {
+		return prefix + archiveName
+	}
+	return archiveName
 }
 
 // CreateMailbox makes a new mailbox; with Gmail, a new label.

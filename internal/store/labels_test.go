@@ -373,3 +373,81 @@ func TestAccountsOf(t *testing.T) {
 		t.Errorf("AccountsOf = %v, want %d: %d and %d: %d", got, a, mine, b, theirs)
 	}
 }
+
+func TestListArchived(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	accountID, err := s.UpsertAccount(ctx, "me@example.com", "imap.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.UpsertAccount(ctx, "other@example.com", "imap.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mailbox := func(account int64, name, role string) Mailbox {
+		t.Helper()
+		mb, err := s.UpsertMailbox(ctx, account, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetMailboxRole(ctx, account, name, role); err != nil {
+			t.Fatal(err)
+		}
+		return mb
+	}
+	inbox := mailbox(accountID, "INBOX", "inbox")
+	sent := mailbox(accountID, "[Gmail]/Sent Mail", "sent")
+	all := mailbox(accountID, "[Gmail]/All Mail", "all")
+	work := mailbox(accountID, "Work", "")
+	elsewhere := mailbox(other, "INBOX", "inbox")
+
+	day := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
+	save := func(mb Mailbox, uid uint32, messageID, subject string, n int) {
+		t.Helper()
+		facts := ServerFacts{Size: 1000 + int64(n), Date: day.Add(time.Duration(n) * time.Hour)}
+		msg := &mail.Message{MessageID: messageID, Subject: subject, Date: facts.Date}
+		if _, err := s.SaveMessage(ctx, mb.ID, uid, []byte("x"), nil, msg, facts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// In All Mail: one also in the inbox, one sent, one only in a label,
+	// one only there, one without a Message-ID, one in another account's
+	// inbox (which is not this one's).
+	save(all, 1, "in@x", "in the inbox", 1)
+	save(inbox, 1, "in@x", "in the inbox", 1)
+	save(all, 2, "sent@x", "sent", 2)
+	save(sent, 1, "sent@x", "sent", 2)
+	save(all, 3, "label@x", "in a label", 3)
+	save(work, 1, "label@x", "in a label", 3)
+	save(all, 4, "only@x", "only in All Mail", 4)
+	save(all, 5, "", "no Message-ID", 5)
+	save(all, 6, "theirs@x", "in their inbox", 6)
+	save(elsewhere, 1, "theirs@x", "in their inbox", 6)
+
+	list, err := s.ListArchived(ctx, all.ID, 10, Cursor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range list {
+		got = append(got, m.Subject)
+	}
+	want := []string{"in their inbox", "no Message-ID", "only in All Mail", "in a label"}
+	if !slices.Equal(got, want) {
+		t.Errorf("archived = %q, want %q", got, want)
+	}
+
+	// Pages go on from the cursor.
+	page, err := s.ListArchived(ctx, all.ID, 2, Cursor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rest, err := s.ListArchived(ctx, all.ID, 10, page[len(page)-1].Cursor())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page) != 2 || len(rest) != 2 || rest[0].Subject != "only in All Mail" {
+		t.Errorf("pages %d + %d, then %q", len(page), len(rest), rest[0].Subject)
+	}
+}

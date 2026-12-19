@@ -297,7 +297,7 @@ function formatSize(bytes) {
 // Mailboxes are named and ordered by their role, as Gmail does, whatever the
 // server calls them ("[Gmail]/Spam", "Junk E-mail", ...). Mailboxes without a
 // role (your own labels) follow, by name.
-const roleOrder = ["inbox", "flagged", "important", "sent", "drafts", "all", "archive", "junk", "trash"];
+const roleOrder = ["inbox", "flagged", "important", "sent", "drafts", "archive", "all", "junk", "trash"];
 const roleNames = new Set(roleOrder); // each has its name in i18n: mailbox.<role>
 
 // Each kind of mailbox has the usual sign; your own labels and folders a
@@ -408,7 +408,7 @@ async function loadMailboxes() {
   // One request per account, all at once. Each mailbox learns its account.
   const lists = await Promise.all(state.accounts.map((a) => api(`/api/mailboxes?account=${a.id}`)));
   state.mailboxes = state.accounts.flatMap((a, i) =>
-    sortMailboxes(lists[i].mailboxes).map((m) => ({ ...m, account: a.id })),
+    sortMailboxes([...lists[i].mailboxes, ...archiveView(lists[i].mailboxes)]).map((m) => ({ ...m, account: a.id })),
   );
   if (state.mailbox) {
     state.mailbox = state.mailboxes.find((m) => m.id === state.mailbox.id) ?? state.mailbox;
@@ -422,6 +422,25 @@ async function loadMailboxes() {
 }
 
 const refreshCounts = loadMailboxes;
+
+// archiveView is, for an account with All Mail and no Archive (Gmail), an
+// Archive of its own: All Mail without what is also in the inbox, Sent,
+// Drafts, Spam or Trash, which is the mail Gmail calls archived and shows
+// in no mailbox. It is listed from All Mail (source), under the negative of
+// that id, which no mailbox has; it counts nothing of its own.
+function archiveView(boxes) {
+  const all = boxes.find((m) => m.role === "all");
+  if (!all || boxes.some((m) => m.role === "archive")) {
+    return [];
+  }
+  return [{ ...all, id: -all.id, role: "archive", source: all.id, unread: 0 }];
+}
+
+// sourceOf is the mailbox whose messages a mailbox of the list shows: All
+// Mail for the Archive of archiveView, itself for the others.
+function sourceOf(mb) {
+  return mb.source ?? mb.id;
+}
 
 // showNav draws the mailboxes. With more than one account each account's
 // mailboxes come under its name. Below the server's own (Inbox, Sent,
@@ -904,7 +923,10 @@ async function loadMore() {
     if (state.nextCursor) {
       params.set("cursor", state.nextCursor);
     }
-    let url = `/api/mailboxes/${state.mailbox?.id}/messages?${params}`;
+    if (state.mailbox?.source) {
+      params.set("archived", "1");
+    }
+    let url = `/api/mailboxes/${state.mailbox && sourceOf(state.mailbox)}/messages?${params}`;
     if (state.search !== null) {
       params.set("q", searchQuery());
       url = `/api/search?${params}`;
@@ -975,7 +997,7 @@ async function loadOlder() {
   updateMore();
   let result;
   try {
-    result = await send("POST", `/api/mailboxes/${mb.id}/older`);
+    result = await send("POST", `/api/mailboxes/${sourceOf(mb)}/older`);
   } finally {
     if (state.olderGen === gen) {
       state.olderGen = null;
@@ -2845,7 +2867,8 @@ function route() {
     }
     return;
   }
-  const inMailbox = hash.match(/^#\/mailbox\/(\d+)(?:\/message\/(\d+))?$/);
+  // A negative id is an Archive made of All Mail (see archiveView).
+  const inMailbox = hash.match(/^#\/mailbox\/(-?\d+)(?:\/message\/(\d+))?$/);
   const old = hash.match(/^#\/message\/(\d+)$/);
 
   let mb = inbox();
@@ -2904,7 +2927,8 @@ function drawHome() {
   $("home-count").replaceChildren(...newMailText(newMail()));
   const items = [];
   let account = null;
-  for (const m of state.mailboxes) {
+  // Not the Archive made of All Mail: it has no counts of its own.
+  for (const m of state.mailboxes.filter((b) => !b.source)) {
     if (manyAccounts() && m.account !== account) {
       account = m.account;
       items.push(el("li", { class: "home-account" }, accountLabel(account)));

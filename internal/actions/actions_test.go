@@ -205,6 +205,11 @@ func (f *fakeLocal) UpsertMailbox(_ context.Context, accountID int64, name strin
 	return store.Mailbox{ID: 50, AccountID: accountID, Name: name}, nil
 }
 
+func (f *fakeLocal) SetMailboxRole(_ context.Context, accountID int64, name, role string) error {
+	f.labelCalls = append(f.labelCalls, fmt.Sprintf("role %d %s %s", accountID, name, role))
+	return nil
+}
+
 func (f *fakeLocal) RenameMailbox(_ context.Context, id int64, newName string, delim rune) error {
 	f.labelCalls = append(f.labelCalls, fmt.Sprintf("rename %d %s %q", id, newName, delim))
 	f.mailbox.Name = newName
@@ -707,16 +712,7 @@ func TestArchiveRefuses(t *testing.T) {
 // A server that marks no mailbox for it archives to one named Archive,
 // made if it has none.
 func TestArchiveWithoutSpecialUse(t *testing.T) {
-	remote, local := newFakes() // has "Archive", unmarked
-	local.ref.Role = "inbox"
-	if dest, err := New(remote, local, testAccount).Archive(context.Background(), 3); err != nil || dest != "Archive" {
-		t.Errorf("Archive = %q, %v; want Archive", dest, err)
-	}
-	if len(remote.labelCalls) != 0 {
-		t.Errorf("made %q, want nothing", remote.labelCalls)
-	}
-
-	remote, local = newFakes()
+	remote, local := newFakes()
 	remote.mailboxes = []imap.MailboxInfo{{Name: "INBOX"}, {Name: "Trash", Attrs: []string{`\Trash`}}}
 	local.ref.Role = "inbox"
 	if dest, err := New(remote, local, testAccount).Archive(context.Background(), 3); err != nil || dest != "Archive" {
@@ -725,7 +721,7 @@ func TestArchiveWithoutSpecialUse(t *testing.T) {
 	if want := []string{"create Archive"}; !slices.Equal(remote.labelCalls, want) {
 		t.Errorf("server calls = %q, want %q", remote.labelCalls, want)
 	}
-	if want := []string{"upsert 4 Archive"}; !slices.Equal(local.labelCalls, want) {
+	if want := []string{"upsert 4 Archive", "role 4 Archive archive"}; !slices.Equal(local.labelCalls, want) {
 		t.Errorf("here = %q, want %q", local.labelCalls, want)
 	}
 	if want := []moveCall{{"INBOX", 7, 1118, "Archive"}}; !slices.Equal(remote.moves, want) {

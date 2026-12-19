@@ -71,6 +71,7 @@ type Local interface {
 	MailboxByID(ctx context.Context, id int64) (store.Mailbox, error)
 	ClearMailbox(ctx context.Context, mailboxID int64) (int, error)
 	UpsertMailbox(ctx context.Context, accountID int64, name string) (store.Mailbox, error)
+	SetMailboxRole(ctx context.Context, accountID int64, name, role string) error
 	RenameMailbox(ctx context.Context, id int64, newName string, delim rune) error
 	DeleteMailbox(ctx context.Context, id int64) error
 }
@@ -247,38 +248,36 @@ func (a *Actions) inboxCopy(ctx context.Context, id int64) (store.MessageRef, er
 	return store.MessageRef{}, fmt.Errorf("message %d: %w", id, ErrNotInInbox)
 }
 
-// archiveName is the mailbox archived to on a server that marks none for
-// it, as Thunderbird and most others name it.
-const archiveName = "Archive"
-
 // archiveMailbox returns the mailbox to archive to: the one marked
-// \Archive, or else the one marked \All, or else one named Archive. If
-// there is none of them, it makes Archive, on the server and here.
+// \Archive, or else the one marked \All. On a server that marks neither,
+// the mailbox named Archive counts as marked (see imap.ListMailboxes); if
+// it has none, archiveMailbox makes it, on the server and here.
 func (a *Actions) archiveMailbox(ctx context.Context, boxes []imap.MailboxInfo) (string, error) {
-	all, named := "", ""
+	all := ""
 	for _, b := range boxes {
-		switch {
-		case b.Role() == "archive":
+		switch b.Role() {
+		case "archive":
 			return b.Name, nil
-		case b.Role() == "all":
+		case "all":
 			all = b.Name
-		case strings.EqualFold(b.Name, archiveName) && canHoldMessages(boxes, b.Name):
-			named = b.Name
 		}
 	}
-	switch {
-	case all != "":
+	if all != "" {
 		return all, nil
-	case named != "":
-		return named, nil
 	}
-	if err := a.remote.CreateMailbox(ctx, archiveName); err != nil {
-		return "", fmt.Errorf("make %s: %w", archiveName, err)
+	name := imap.ArchiveName(boxes)
+	if err := a.remote.CreateMailbox(ctx, name); err != nil {
+		return "", fmt.Errorf("make %s: %w", name, err)
 	}
-	if _, err := a.local.UpsertMailbox(ctx, a.accountID, archiveName); err != nil {
-		return "", fmt.Errorf("%s made on the server but not here (run sync): %w", archiveName, err)
+	// Here it is Archive at once, not a label until the next sync.
+	_, err := a.local.UpsertMailbox(ctx, a.accountID, name)
+	if err == nil {
+		err = a.local.SetMailboxRole(ctx, a.accountID, name, "archive")
 	}
-	return archiveName, nil
+	if err != nil {
+		return "", fmt.Errorf("%s made on the server but not here (run sync): %w", name, err)
+	}
+	return name, nil
 }
 
 // forGood reports whether a mailbox is one whose messages may be deleted for

@@ -13,8 +13,11 @@ see [Reaching it from your phone](setup.md#reaching-it-from-your-phone).
 - **Mailboxes** are on the left, named and ordered by their role as in Gmail,
   whatever the server calls them, with unread counts. Starred and Important
   hang under Inbox, joined to it by a line; Sent and Drafts under Outgoing
-  mail, which a click folds away. All Mail, Spam, Trash and then your labels
-  follow. With more than one account, each account's mailboxes come under
+  mail, which a click folds away. Archive, All Mail, Spam, Trash and then
+  your labels follow. Gmail has no mailbox for archived mail; its Archive
+  here is All Mail without what is also in the inbox, Sent, Drafts, Spam or
+  Trash. On a server that marks no mailbox for archiving, the one named
+  Archive is taken for it. With more than one account, each account's mailboxes come under
   its name; a click on the name folds them away, and then the name shows the
   new mail in its inbox. This browser remembers what is folded. On a phone
   the mailboxes are a row to swipe, without the tree.
@@ -71,8 +74,9 @@ to the spam mailbox.
 
 - In the **Inbox**, Archive takes it out of the inbox without deleting it:
   to the server's Archive mailbox, or with Gmail to All Mail, which only
-  takes its Inbox label away (it keeps its star and other labels). A server
-  with neither gets a mailbox named Archive the first time.
+  takes its Inbox label away (it keeps its star and other labels), so it
+  shows in Archive. A server with neither gets a mailbox named Archive the
+  first time.
 
 - In **Trash and Spam**, Delete forever deletes it on the mail server for
   good, after asking. The list's head there has Empty Trash or Empty Spam,
