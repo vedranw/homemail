@@ -3,12 +3,13 @@
    setting; the Theme menu sets data-theme on <html> to force one.
 
    Light is paper, warm gray and ink blue, with airmail red; dark is deep
-   ink and slate with green.
+   ink and slate with orange. The header and the mailboxes sit a shade
+   darker than the rest, as a frame around it.
    The surfaces step from the frame around everything to the mail itself,
    so the parts of the page stand apart without lines everywhere. */
 :root {
   color-scheme: light dark;
-  --frame: light-dark(#f3f1ec, #0b1220); /* the header and the mailboxes */
+  --frame: light-dark(#e7e2d7, #060a13); /* the header and the mailboxes */
   --list: light-dark(#faf9f6, #101a2c); /* the message list */
   --bg: light-dark(#ffffff, #142036); /* the open message */
   --card: light-dark(#ffffff, #0b1220); /* the mail's text, fields, buttons */
@@ -16,18 +17,18 @@
   --muted: light-dark(#6b645e, #94a3b8);
   --line: light-dark(#e1ddd3, #24324a);
   --tree: light-dark(#b8b2a4, #3c4b66); /* the lines joining mailboxes */
-  --accent: light-dark(#1e3a8a, #22c55e);
-  --accent-hover: light-dark(#172e6e, #4ade80); /* a primary button under the mouse */
+  --accent: light-dark(#1e3a8a, #fb923c);
+  --accent-hover: light-dark(#172e6e, #fdba74); /* a primary button under the mouse */
   --on-accent: light-dark(#ffffff, #0b1220); /* text on an accent background */
-  --hover: light-dark(#ebe7de, #172238);
-  --open: light-dark(#e4e9f6, #12301f); /* the selected mailbox and message */
+  --hover: light-dark(rgb(28 25 23 / 0.06), rgb(255 255 255 / 0.05)); /* see-through: on the frame and the list alike */
+  --open: light-dark(#e4e9f6, #33200f); /* the selected mailbox and message */
   --star: light-dark(#c27803, #fbbf24);
-  --sent: light-dark(#15803d, #60a5fa); /* the arrow of mail you sent: apart from the accent */
+  --sent: light-dark(#15803d, #4ade80); /* the arrow of mail you sent */
   /* The line under the header, from left to right; the brand's envelope
      takes the last one. */
   --line-from: light-dark(#1e3a8a, #60a5fa);
-  --line-mid: light-dark(#3b82f6, #2dd4bf);
-  --line-to: light-dark(#c8102e, #22c55e);
+  --line-mid: light-dark(#3b82f6, #a78bfa);
+  --line-to: light-dark(#c8102e, #fb923c);
   /* The kinds of mail on the start page's chart. Adjacent pairs stay apart
      for colour-blind eyes in both themes; the dark steps are their own, not
      the light ones flipped. */
@@ -337,7 +338,7 @@ header.bar::after {
   width: 1.5em;
   height: 1.5em;
   fill: none;
-  stroke: var(--line-to); /* the red, or in dark the green, of the line under the header */
+  stroke: var(--line-to); /* the red, or in dark the orange, of the line under the header */
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -834,12 +835,12 @@ main {
 }
 
 :root[data-theme="dark"] {
-  --nav-symbols: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' fill='none' stroke='%2322c55e' stroke-opacity='0.07' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='14' y='18' width='30' height='20' rx='2'/%3E%3Cpath d='M14 20l15 11 15-11'/%3E%3Cpath d='M86 70a10 10 0 1 0-4 8M86 70v3a3 3 0 0 0 6 0v-3a14 14 0 1 0-6 11'/%3E%3Crect x='70' y='8' width='22' height='26' rx='1' stroke-dasharray='2 2'/%3E%3Cpath d='M76 22l4-6 4 4 4-6'/%3E%3Cpath d='M18 92l26-8-8 26-4-10z'/%3E%3C/svg%3E");
+  --nav-symbols: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' fill='none' stroke='%23fb923c' stroke-opacity='0.08' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='14' y='18' width='30' height='20' rx='2'/%3E%3Cpath d='M14 20l15 11 15-11'/%3E%3Cpath d='M86 70a10 10 0 1 0-4 8M86 70v3a3 3 0 0 0 6 0v-3a14 14 0 1 0-6 11'/%3E%3Crect x='70' y='8' width='22' height='26' rx='1' stroke-dasharray='2 2'/%3E%3Cpath d='M76 22l4-6 4 4 4-6'/%3E%3Cpath d='M18 92l26-8-8 26-4-10z'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --nav-symbols: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' fill='none' stroke='%2322c55e' stroke-opacity='0.07' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='14' y='18' width='30' height='20' rx='2'/%3E%3Cpath d='M14 20l15 11 15-11'/%3E%3Cpath d='M86 70a10 10 0 1 0-4 8M86 70v3a3 3 0 0 0 6 0v-3a14 14 0 1 0-6 11'/%3E%3Crect x='70' y='8' width='22' height='26' rx='1' stroke-dasharray='2 2'/%3E%3Cpath d='M76 22l4-6 4 4 4-6'/%3E%3Cpath d='M18 92l26-8-8 26-4-10z'/%3E%3C/svg%3E");
+    --nav-symbols: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' fill='none' stroke='%23fb923c' stroke-opacity='0.08' stroke-width='1.6' stroke-linejoin='round'%3E%3Crect x='14' y='18' width='30' height='20' rx='2'/%3E%3Cpath d='M14 20l15 11 15-11'/%3E%3Cpath d='M86 70a10 10 0 1 0-4 8M86 70v3a3 3 0 0 0 6 0v-3a14 14 0 1 0-6 11'/%3E%3Crect x='70' y='8' width='22' height='26' rx='1' stroke-dasharray='2 2'/%3E%3Cpath d='M76 22l4-6 4 4 4-6'/%3E%3Cpath d='M18 92l26-8-8 26-4-10z'/%3E%3C/svg%3E");
   }
 }
 

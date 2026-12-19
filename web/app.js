@@ -2629,8 +2629,8 @@ function setTheme(theme) {
   // The bar above an installed app: the header's colour of this theme, or
   // with "system" each tag's own colour again (light, dark).
   const [light, dark] = document.querySelectorAll('meta[name="theme-color"]');
-  light.content = theme === "dark" ? "#0b1220" : "#f3f1ec";
-  dark.content = theme === "light" ? "#f3f1ec" : "#0b1220";
+  light.content = theme === "dark" ? "#060a13" : "#e7e2d7";
+  dark.content = theme === "light" ? "#e7e2d7" : "#060a13";
   try {
     if (theme === "system") {
       localStorage.removeItem("theme");

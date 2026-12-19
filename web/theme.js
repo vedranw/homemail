@@ -11,7 +11,7 @@ try {
     document.documentElement.dataset.theme = theme;
     // The bar above an installed app follows the chosen theme too, not the
     // system's. Both theme-color tags say the one colour.
-    const color = theme === "dark" ? "#0b1220" : "#f3f1ec";
+    const color = theme === "dark" ? "#060a13" : "#e7e2d7";
     for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
       meta.content = color;
     }
