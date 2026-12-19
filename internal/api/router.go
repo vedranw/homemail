@@ -19,6 +19,7 @@ import (
 	"github.com/vedranw/homemail/internal/sender"
 	"github.com/vedranw/homemail/internal/store"
 	"github.com/vedranw/homemail/internal/syncer"
+	"github.com/vedranw/homemail/internal/unsubscribe"
 	"github.com/vedranw/homemail/internal/update"
 )
 
@@ -43,6 +44,8 @@ type Store interface {
 	SetAttachmentContent(ctx context.Context, messageID int64, index int, content []byte) error
 
 	ReadBy(ctx context.Context, accountID int64, messageID string) ([]store.ReadReceipt, error)
+	NewsletterLink(ctx context.Context, accountID int64, key string) (store.UnsubscribeLink, error)
+	MarkUnsubscribed(ctx context.Context, accountID int64, key, how string) error
 	ReceiptAnswered(ctx context.Context, accountID int64, messageID string) (bool, error)
 	AnswerReceipt(ctx context.Context, accountID int64, messageID string, sent bool) (bool, error)
 	ForgetReceiptAnswer(ctx context.Context, accountID int64, messageID string) error
@@ -137,6 +140,10 @@ type Options struct {
 	// updater (config.Update.Dir).
 	Releases *update.Checker
 	Updater  update.Updater
+
+	// OneClick makes a one-click unsubscribe (RFC 8058); nil uses
+	// unsubscribe.New, which only reaches public addresses. Tests fake it.
+	OneClick func(ctx context.Context, link string) error
 }
 
 // handler holds what the route functions share.
@@ -152,6 +159,7 @@ type handler struct {
 	setup         *setupState // the setup code, until the first user exists
 	releases      *update.Checker
 	updater       update.Updater
+	oneClick      func(ctx context.Context, link string) error
 }
 
 // NewRouter builds the HTTP handler with all API routes.
@@ -168,6 +176,10 @@ func NewRouter(o Options) *gin.Engine {
 		setup:         &setupState{code: o.SetupCode},
 		releases:      o.Releases,
 		updater:       o.Updater,
+		oneClick:      o.OneClick,
+	}
+	if h.oneClick == nil {
+		h.oneClick = unsubscribe.New().OneClick
 	}
 	log := o.Log
 
@@ -233,6 +245,7 @@ func NewRouter(o Options) *gin.Engine {
 	private.GET("/sync", h.syncStatus)
 	private.GET("/stats", h.getStats)
 	private.POST("/stats/refresh", h.refreshStats)
+	private.POST("/stats/unsubscribe", h.unsubscribe)
 	if o.Events != nil {
 		private.GET("/events", h.events)
 	}

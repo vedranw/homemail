@@ -191,6 +191,13 @@
   "dash.tipSent": "Enviados {n}",
   "dash.none": "Ninguno",
   "dash.unsubscribe": "Darse de baja",
+  "dash.unsubscribed": "Baja hecha",
+  "dash.unsubscribedOn": "Baja el {date}",
+  "dash.unsubscribeTitle": "¿Darte de baja de {name}?",
+  "dash.unsubscribeOneClick": "HomeMail le dice al remitente que no quieres más este boletín, con la baja en un clic que ofrece el boletín. No se abre ninguna página.",
+  "dash.unsubscribeByMail": "HomeMail envía un mensaje breve desde tu dirección a {address}, la dirección que el boletín da para darse de baja.",
+  "dash.unsubscribedFrom": "Te diste de baja de {name}",
+  "dash.unsubscribePage": "Abrir su página",
   "dash.issues": {
     "one": "{n} número · leídos {read} · {domain}",
     "other": "{n} números · leídos {read} · {domain}"
@@ -473,5 +480,7 @@
   "update.tooLong": "La actualización tarda mucho. Lo que hizo se ve en el servidor: journalctl -u homemail-update",
   "error.update_running": "Ya hay una actualización en curso.",
   "error.up_to_date": "Ya es la última versión.",
-  "error.updater_not_installed": "El programa de actualización no está instalado en el servidor; consulta docs/setup.md, \"Updating\"."
+  "error.updater_not_installed": "El programa de actualización no está instalado en el servidor; consulta docs/setup.md, \"Updating\".",
+  "error.unsubscribe_failed": "{name} no aceptó la baja. Prueba desde su página.",
+  "error.no_unsubscribe_link": "Este boletín no dice cómo darse de baja."
 }

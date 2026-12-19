@@ -22,7 +22,10 @@ type StatsMessage struct {
 	FromDomain  string
 	ListID      string
 	Unsubscribe string
-	Seen        bool
+	// UnsubscribePost is true when Unsubscribe is a one-click link (RFC
+	// 8058): it is POSTed to, not opened.
+	UnsubscribePost bool
+	Seen            bool
 }
 
 // StatsState says how far the counts of a mailbox reach.
@@ -114,11 +117,11 @@ func (s *Store) SaveStats(ctx context.Context, mailboxID int64, msgs []StatsMess
 	for _, m := range msgs {
 		b.Queue(`
 			INSERT INTO stats_messages (mailbox_id, uid, received_at, message_id, kind,
-				from_name, from_addr, from_domain, list_id, unsubscribe, seen)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+				from_name, from_addr, from_domain, list_id, unsubscribe, unsubscribe_post, seen)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 			ON CONFLICT (mailbox_id, uid) DO NOTHING`,
 			mailboxID, m.UID, m.ReceivedAt, m.MessageID, m.Kind,
-			m.FromName, m.FromAddr, m.FromDomain, m.ListID, m.Unsubscribe, m.Seen)
+			m.FromName, m.FromAddr, m.FromDomain, m.ListID, m.Unsubscribe, m.UnsubscribePost, m.Seen)
 	}
 	if err := s.pool.SendBatch(ctx, b).Close(); err != nil {
 		return fmt.Errorf("save stats: %w", err)
@@ -188,12 +191,18 @@ type DomainCount struct {
 // NewsletterCount is how many issues of a newsletter arrived and how many of
 // them are read.
 type NewsletterCount struct {
+	// Key names the newsletter: its List-Id, or the sender's address for
+	// one without. NewsletterLink and MarkUnsubscribed take it.
+	Key         string
 	Name        string // the sender's name, from the newest issue
 	Address     string // the sender's address, from the newest issue
 	Domain      string
 	Unsubscribe string // a link from the newest issue that has one
+	OneClick    bool   // that link is a one-click one (RFC 8058)
 	Count       int
 	Read        int
+	// Unsubscribed is when the user unsubscribed here; nil if not.
+	Unsubscribed *time.Time
 }
 
 // counted is the messages the stats are made of: those of the account that
@@ -262,18 +271,25 @@ func (s *Store) MailStats(ctx context.Context, accountID int64, since time.Time,
 	// One newsletter is one List-Id, or one sender address for those that
 	// have none. array_agg(... ORDER BY ...)[1] picks a value from the
 	// newest issue.
-	rows, err = s.pool.Query(ctx, counted+`
-		SELECT (array_agg(from_name ORDER BY received_at DESC))[1],
-		       (array_agg(from_addr ORDER BY received_at DESC))[1],
-		       (array_agg(from_domain ORDER BY received_at DESC))[1],
-		       (array_agg(unsubscribe ORDER BY unsubscribe = '', received_at DESC))[1],
-		       count(*),
-		       count(*) FILTER (WHERE seen)
+	rows, err = s.pool.Query(ctx, counted+`,
+	n AS (
+		SELECT CASE WHEN list_id <> '' THEN list_id ELSE from_addr END AS key,
+		       (array_agg(from_name ORDER BY received_at DESC))[1] AS name,
+		       (array_agg(from_addr ORDER BY received_at DESC))[1] AS addr,
+		       (array_agg(from_domain ORDER BY received_at DESC))[1] AS domain,
+		       (array_agg(unsubscribe ORDER BY unsubscribe = '', received_at DESC))[1] AS link,
+		       (array_agg(unsubscribe_post ORDER BY unsubscribe = '', received_at DESC))[1] AS post,
+		       count(*) AS issues,
+		       count(*) FILTER (WHERE seen) AS read
 		FROM m
 		WHERE kind = 'newsletter'
-		GROUP BY CASE WHEN list_id <> '' THEN list_id ELSE from_addr END
-		ORDER BY 5 DESC, 2
-		LIMIT $3`, accountID, since, top)
+		GROUP BY 1
+	)
+	SELECT n.key, n.name, n.addr, n.domain, n.link, n.post, n.issues, n.read, u.at
+	FROM n
+	LEFT JOIN unsubscribes u ON u.account_id = $1 AND u.newsletter = n.key
+	ORDER BY n.issues DESC, n.addr
+	LIMIT $3`, accountID, since, top)
 	if err != nil {
 		return MailStats{}, fmt.Errorf("count newsletters: %w", err)
 	}
@@ -299,4 +315,47 @@ func (s *Store) countDomains(ctx context.Context, accountID int64, since time.Ti
 		return nil, fmt.Errorf("count by domain: %w", err)
 	}
 	return list, nil
+}
+
+// UnsubscribeLink is how to unsubscribe from a newsletter, from its newest
+// issue that says.
+type UnsubscribeLink struct {
+	Name     string // the sender's name, or address
+	Link     string // an https, http or mailto link
+	OneClick bool   // POST to it (RFC 8058) instead of opening it
+}
+
+// NewsletterLink returns how to unsubscribe from the account's newsletter
+// key (see NewsletterCount.Key), from the newest issue counted that has a
+// link; ErrNotFound if none has.
+func (s *Store) NewsletterLink(ctx context.Context, accountID int64, key string) (UnsubscribeLink, error) {
+	var l UnsubscribeLink
+	err := s.pool.QueryRow(ctx, `
+		SELECT CASE WHEN s.from_name <> '' THEN s.from_name ELSE s.from_addr END, s.unsubscribe, s.unsubscribe_post
+		FROM stats_messages s
+		JOIN mailboxes mb ON mb.id = s.mailbox_id
+		WHERE mb.account_id = $1 AND s.unsubscribe <> '' AND s.kind = 'newsletter'
+		  AND CASE WHEN s.list_id <> '' THEN s.list_id ELSE s.from_addr END = $2
+		ORDER BY s.received_at DESC
+		LIMIT 1`, accountID, key).Scan(&l.Name, &l.Link, &l.OneClick)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return UnsubscribeLink{}, fmt.Errorf("newsletter %q: %w", key, ErrNotFound)
+	}
+	if err != nil {
+		return UnsubscribeLink{}, fmt.Errorf("get unsubscribe link: %w", err)
+	}
+	return l, nil
+}
+
+// MarkUnsubscribed records that the user unsubscribed from the account's
+// newsletter key, how being one_click or mail.
+func (s *Store) MarkUnsubscribed(ctx context.Context, accountID int64, key, how string) error {
+	_, err := s.pool.Exec(ctx, `
+		INSERT INTO unsubscribes (account_id, newsletter, how) VALUES ($1, $2, $3)
+		ON CONFLICT (account_id, newsletter) DO UPDATE SET how = excluded.how, at = now()`,
+		accountID, key, how)
+	if err != nil {
+		return fmt.Errorf("mark unsubscribed: %w", err)
+	}
+	return nil
 }

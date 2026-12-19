@@ -272,7 +272,8 @@ bound to each one, never as typed.
 ## The dashboard
 
 Counting needs only a few header fields of each message (From, Message-ID,
-List-Id, List-Unsubscribe, Auto-Submitted, Precedence), a few hundred bytes,
+List-Id, List-Unsubscribe, List-Unsubscribe-Post, Auto-Submitted,
+Precedence), a few hundred bytes,
 which come straight from the mail server. So it covers every message of the
 period, also those the sync has not downloaded, and a month takes seconds.
 On Gmail it counts All Mail and Spam; elsewhere INBOX, Sent, Archive and
@@ -288,3 +289,11 @@ does not take it off the count.
   address.
 - **Domains** are counted by the part a company registers: `news.shop.com`
   counts as `shop.com`.
+- **Unsubscribing** takes the link of the newest issue. With
+  `List-Unsubscribe-Post: List-Unsubscribe=One-Click` and an https link
+  (RFC 8058) the server POSTs `List-Unsubscribe=One-Click` to it, without
+  cookies; opening such a link in a browser usually does nothing. The link
+  comes from a stranger, so the server connects only to public addresses
+  (not to the local network, Tailscale or itself), follows no redirects and
+  gives up after 20 seconds. A `mailto:` link gets a mail with its subject,
+  or "unsubscribe".

@@ -205,6 +205,13 @@
   "dash.tipSent": "Poslano {n}",
   "dash.none": "Nema",
   "dash.unsubscribe": "Odjava s popisa",
+  "dash.unsubscribed": "Odjavljeno",
+  "dash.unsubscribedOn": "Odjavljeno {date}",
+  "dash.unsubscribeTitle": "Odjaviti se s biltena {name}?",
+  "dash.unsubscribeOneClick": "HomeMail će pošiljatelju javiti da više ne želite ovaj bilten, odjavom jednim klikom koju bilten nudi. Nijedna se stranica ne otvara.",
+  "dash.unsubscribeByMail": "HomeMail će s vaše adrese poslati kratku poruku na {address}, adresu koju bilten navodi za odjavu.",
+  "dash.unsubscribedFrom": "Odjavljeni ste s biltena {name}",
+  "dash.unsubscribePage": "Otvori stranicu",
   "dash.issues": {
     "one": "{n} broj · pročitano {read} · {domain}",
     "few": "{n} broja · pročitano {read} · {domain}",
@@ -502,5 +509,7 @@
   "update.tooLong": "Ažuriranje traje dugo. Što je napravilo, vidite na poslužitelju: journalctl -u homemail-update",
   "error.update_running": "Ažuriranje je već u tijeku.",
   "error.up_to_date": "Ovo je već najnovija verzija.",
-  "error.updater_not_installed": "Na poslužitelju nije instaliran program za ažuriranje; pogledajte docs/setup.md, \"Updating\"."
+  "error.updater_not_installed": "Na poslužitelju nije instaliran program za ažuriranje; pogledajte docs/setup.md, \"Updating\".",
+  "error.unsubscribe_failed": "{name} nije prihvatio odjavu. Pokušajte preko njegove stranice.",
+  "error.no_unsubscribe_link": "Ovaj bilten ne navodi kako se odjaviti."
 }

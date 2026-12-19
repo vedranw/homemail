@@ -33,7 +33,8 @@ const (
 // headerFields are the header fields a count reads. Only these cross the
 // network.
 var headerFields = []string{
-	"From", "Message-ID", "List-Id", "List-Unsubscribe", "Auto-Submitted", "Precedence",
+	"From", "Message-ID", "List-Id", "List-Unsubscribe", "List-Unsubscribe-Post",
+	"Auto-Submitted", "Precedence",
 }
 
 // maxLink is the longest unsubscribe link kept. Real ones are a few hundred
@@ -68,6 +69,7 @@ func read(h imap.MessageHeader, role, self string) store.StatsMessage {
 	m.MessageID, _ = hdr.MessageID()
 	m.ListID = listID(hdr.Get("List-Id"))
 	m.Unsubscribe = unsubscribeLink(hdr.Get("List-Unsubscribe"))
+	m.UnsubscribePost = oneClick(hdr.Get("List-Unsubscribe-Post"), m.Unsubscribe)
 
 	switch {
 	case slices.Contains(h.Flags, `\Draft`):
@@ -123,6 +125,14 @@ func listID(v string) string {
 		v = v[i+1 : j]
 	}
 	return strings.ToLower(strings.TrimSpace(v))
+}
+
+// oneClick reports whether the sender takes a one-click unsubscribe
+// (RFC 8058): a POST to the https link, with no page to fill in. The header
+// says so with "List-Unsubscribe-Post: List-Unsubscribe=One-Click".
+func oneClick(post, link string) bool {
+	return strings.EqualFold(strings.TrimSpace(post), "List-Unsubscribe=One-Click") &&
+		strings.HasPrefix(link, "https://")
 }
 
 // unsubscribeLink picks the link to show from List-Unsubscribe, which lists

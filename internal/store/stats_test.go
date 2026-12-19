@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -171,11 +172,36 @@ func TestMailStats(t *testing.T) {
 	}
 	n := stats.Newsletters[0]
 	want := NewsletterCount{
-		Name: "Shop", Address: "news@shop.example", Domain: "shop.example",
+		Key: "deals.shop.example", Name: "Shop", Address: "news@shop.example", Domain: "shop.example",
 		Unsubscribe: "https://shop.example/u/old", Count: 2, Read: 2,
 	}
 	if n != want {
 		t.Errorf("newsletter = %+v, want %+v", n, want)
+	}
+
+	// How to unsubscribe, and that it was done.
+	link, err := s.NewsletterLink(ctx, accountID, "deals.shop.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if link != (UnsubscribeLink{Name: "Shop", Link: "https://shop.example/u/old"}) {
+		t.Errorf("link = %+v", link)
+	}
+	if _, err := s.NewsletterLink(ctx, accountID, "other.example"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("unknown newsletter: %v, want ErrNotFound", err)
+	}
+	if err := s.MarkUnsubscribed(ctx, accountID, "deals.shop.example", "one_click"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MarkUnsubscribed(ctx, accountID, "deals.shop.example", "mail"); err != nil {
+		t.Fatalf("again: %v", err)
+	}
+	stats, err = s.MailStats(ctx, accountID, since, "UTC", 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u := stats.Newsletters[0].Unsubscribed; u == nil || time.Since(*u) > time.Minute {
+		t.Errorf("unsubscribed = %v, want just now", u)
 	}
 
 	// A shorter top list.

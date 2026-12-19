@@ -73,7 +73,7 @@ the mail server in the background instead and answers you from its own copy.
   sandboxed, logins are rate-limited, and the passwords of mail accounts are
   encrypted in the database.
 - **Start page** with a dashboard of the last 7 or 30 days: mail from people,
-  newsletters (with their unsubscribe links), notifications and spam.
+  newsletters (with one-click unsubscribe), notifications and spam.
 - **Command line** for everything, and a **JSON API** for your own scripts.
 
 <p align="center">

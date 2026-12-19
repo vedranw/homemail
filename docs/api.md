@@ -104,6 +104,7 @@ code `password_change_required` from every route but `GET /api/me` and
 | `DELETE /api/push/subscription` | No more notifications for this browser |
 | `GET /api/stats` | The dashboard: what arrived in the last `days` (default 7, at most 90), by kind, by day, by sender domain, and the newsletters; days begin at midnight in `tz` (such as `Europe/Zagreb`, default `UTC`). From what is counted so far; `complete: false` means the count does not reach that far back yet |
 | `POST /api/stats/refresh` | Counts the same period on the mail server (`days`, `tz` as above), the whole of it the first time and only what is new after that; answers 204 when done |
+| `POST /api/stats/unsubscribe` | Unsubscribes from the newsletter `{"newsletter": "<key>"}` (its `key` in `GET /api/stats`) the way its newest issue offers: a one-click POST to the sender (`{"how": "one_click"}`) or a mail to its address (`{"how": "mail", "to": "..."}`), both remembered as `unsubscribed_at`; for a web page it only answers `{"how": "web", "url": "..."}`. Each newsletter's `unsubscribe_by` says which it will be |
 
 Times are in UTC. Bad parameters give status 400, an unknown mailbox or
 message 404.

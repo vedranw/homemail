@@ -188,6 +188,13 @@
   "dash.tipSent": "Gesendet {n}",
   "dash.none": "Keine",
   "dash.unsubscribe": "Abbestellen",
+  "dash.unsubscribed": "Abbestellt",
+  "dash.unsubscribedOn": "Abbestellt am {date}",
+  "dash.unsubscribeTitle": "{name} abbestellen?",
+  "dash.unsubscribeOneClick": "HomeMail teilt dem Absender mit, dass Sie diesen Newsletter nicht mehr möchten – mit der Ein-Klick-Abmeldung, die der Newsletter anbietet. Es öffnet sich keine Seite.",
+  "dash.unsubscribeByMail": "HomeMail sendet eine kurze Nachricht von Ihrer Adresse an {address}, die Adresse, die der Newsletter zum Abbestellen angibt.",
+  "dash.unsubscribedFrom": "{name} abbestellt",
+  "dash.unsubscribePage": "Seite öffnen",
   "dash.issues": {
     "one": "{n} Ausgabe · gelesen {read} · {domain}",
     "other": "{n} Ausgaben · gelesen {read} · {domain}"
@@ -470,5 +477,7 @@
   "update.tooLong": "Das Update dauert lange. Was es getan hat, zeigt der Server: journalctl -u homemail-update",
   "error.update_running": "Es läuft schon ein Update.",
   "error.up_to_date": "Das ist schon die neueste Version.",
-  "error.updater_not_installed": "Auf dem Server ist kein Updater eingerichtet; siehe docs/setup.md, \"Updating\"."
+  "error.updater_not_installed": "Auf dem Server ist kein Updater eingerichtet; siehe docs/setup.md, \"Updating\".",
+  "error.unsubscribe_failed": "{name} hat die Abmeldung nicht angenommen. Versuchen Sie es über die Seite.",
+  "error.no_unsubscribe_link": "Dieser Newsletter gibt nicht an, wie er abbestellt wird."
 }

@@ -92,6 +92,25 @@ type fakeStore struct {
 	answers  map[string]bool     // AnswerReceipt: answer by Message-ID
 	forgot   []string            // ForgetReceiptAnswer: the Message-IDs
 	mailRole string              // MailboxByID: its Role
+
+	unsubLinks   map[string]store.UnsubscribeLink // NewsletterLink, by key
+	unsubscribed map[string]string                // MarkUnsubscribed: how, by key
+}
+
+func (f *fakeStore) NewsletterLink(_ context.Context, _ int64, key string) (store.UnsubscribeLink, error) {
+	l, ok := f.unsubLinks[key]
+	if !ok {
+		return store.UnsubscribeLink{}, store.ErrNotFound
+	}
+	return l, nil
+}
+
+func (f *fakeStore) MarkUnsubscribed(_ context.Context, _ int64, key, how string) error {
+	if f.unsubscribed == nil {
+		f.unsubscribed = map[string]string{}
+	}
+	f.unsubscribed[key] = how
+	return nil
 }
 
 func (f *fakeStore) ReadBy(context.Context, int64, string) ([]store.ReadReceipt, error) {
@@ -438,6 +457,7 @@ type testEnv struct {
 	setup    string          // the setup code; "": none
 	releases *update.Checker // nil: UPDATE_CHECK=false
 	updater  update.Updater
+	oneClick func(ctx context.Context, link string) error // nil: always works
 }
 
 // do sends req to a router built from e and returns the answer.
@@ -464,6 +484,9 @@ func (e testEnv) router() http.Handler {
 	if accounts == nil {
 		accounts = &fakeAccounts{list: []*Account{e.account()}}
 	}
+	if e.oneClick == nil {
+		e.oneClick = func(context.Context, string) error { return nil }
+	}
 	return NewRouter(Options{
 		Store:    e.db,
 		Accounts: accounts,
@@ -479,6 +502,7 @@ func (e testEnv) router() http.Handler {
 
 		Releases: e.releases,
 		Updater:  e.updater,
+		OneClick: e.oneClick,
 	})
 }
 

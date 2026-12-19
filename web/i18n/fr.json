@@ -197,6 +197,13 @@
   "dash.tipSent": "Envoyés {n}",
   "dash.none": "Aucun",
   "dash.unsubscribe": "Se désabonner",
+  "dash.unsubscribed": "Désabonné",
+  "dash.unsubscribedOn": "Désabonné le {date}",
+  "dash.unsubscribeTitle": "Se désabonner de {name} ?",
+  "dash.unsubscribeOneClick": "HomeMail indique à l'expéditeur que vous ne voulez plus de cette newsletter, par le désabonnement en un clic qu'elle propose. Aucune page ne s'ouvre.",
+  "dash.unsubscribeByMail": "HomeMail envoie un court message depuis votre adresse à {address}, l'adresse que la newsletter donne pour se désabonner.",
+  "dash.unsubscribedFrom": "Désabonné de {name}",
+  "dash.unsubscribePage": "Ouvrir sa page",
   "dash.issues": {
     "one": "{n} numéro · lus {read} · {domain}",
     "other": "{n} numéros · lus {read} · {domain}"
@@ -479,5 +486,7 @@
   "update.tooLong": "La mise à jour prend du temps. Pour voir ce qu'elle a fait, sur le serveur : journalctl -u homemail-update",
   "error.update_running": "Une mise à jour est déjà en cours.",
   "error.up_to_date": "C'est déjà la dernière version.",
-  "error.updater_not_installed": "Le programme de mise à jour n'est pas installé sur le serveur ; voir docs/setup.md, \"Updating\"."
+  "error.updater_not_installed": "Le programme de mise à jour n'est pas installé sur le serveur ; voir docs/setup.md, \"Updating\".",
+  "error.unsubscribe_failed": "{name} n'a pas accepté le désabonnement. Essayez par sa page.",
+  "error.no_unsubscribe_link": "Cette newsletter ne dit pas comment se désabonner."
 }

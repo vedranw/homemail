@@ -1809,6 +1809,23 @@ body.on-page .reader {
   grid-column: 2;
   grid-row: 1;
   font-size: 0.85rem;
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* Unsubscribe as a button, for what the server does: it reads as the link. */
+button.news-unsub {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.news-unsub.done {
+  color: var(--muted);
+  text-decoration: none;
 }
 
 /* The account a shown list belongs to, after the mailbox's name. */

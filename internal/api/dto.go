@@ -328,12 +328,17 @@ type domainCountDTO struct {
 }
 
 type newsletterDTO struct {
+	Key         string `json:"key"`  // names it to POST /api/stats/unsubscribe
 	Name        string `json:"name"` // the sender's name, or its address if it has none
 	Address     string `json:"address"`
 	Domain      string `json:"domain"`
 	Unsubscribe string `json:"unsubscribe"` // an https, http or mailto link, or ""
-	Count       int    `json:"count"`
-	Read        int    `json:"read"`
+	// UnsubscribeBy is how: one_click and mail are done by the server,
+	// web is a page the user opens; "" with no link.
+	UnsubscribeBy  string     `json:"unsubscribe_by"`
+	UnsubscribedAt *time.Time `json:"unsubscribed_at"` // null if not done here
+	Count          int        `json:"count"`
+	Read           int        `json:"read"`
 }
 
 func toKindCounts(m map[string]int) kindCountsDTO {
@@ -374,8 +379,11 @@ func toStatsDTO(r stats.Report) statsDTO {
 			name = n.Address
 		}
 		dto.Newsletters[i] = newsletterDTO{
-			Name: name, Address: n.Address, Domain: n.Domain,
-			Unsubscribe: n.Unsubscribe, Count: n.Count, Read: n.Read,
+			Key: n.Key, Name: name, Address: n.Address, Domain: n.Domain,
+			Unsubscribe:    n.Unsubscribe,
+			UnsubscribeBy:  unsubscribeBy(n.Unsubscribe, n.OneClick),
+			UnsubscribedAt: n.Unsubscribed,
+			Count:          n.Count, Read: n.Read,
 		}
 	}
 	return dto

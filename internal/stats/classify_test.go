@@ -50,6 +50,32 @@ func TestUnsubscribeLink(t *testing.T) {
 	}
 }
 
+func TestOneClick(t *testing.T) {
+	h := "From: news@shop.example\r\n" +
+		"List-Unsubscribe: <mailto:u@shop.example>, <https://shop.example/u?id=1>\r\n" +
+		"List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n\r\n"
+	m := read(imap.MessageHeader{UID: 1, Header: []byte(h)}, "inbox", "")
+	if m.Unsubscribe != "https://shop.example/u?id=1" || !m.UnsubscribePost {
+		t.Errorf("link %q, one-click %v; want the https link, one-click", m.Unsubscribe, m.UnsubscribePost)
+	}
+
+	tests := []struct {
+		post, link string
+		want       bool
+	}{
+		{"List-Unsubscribe=One-Click", "https://a.example/u", true},
+		{" list-unsubscribe=one-click ", "https://a.example/u", true},
+		{"List-Unsubscribe=One-Click", "http://a.example/u", false}, // RFC 8058 wants https
+		{"List-Unsubscribe=One-Click", "mailto:u@a.example", false},
+		{"", "https://a.example/u", false},
+	}
+	for _, tt := range tests {
+		if got := oneClick(tt.post, tt.link); got != tt.want {
+			t.Errorf("oneClick(%q, %q) = %v, want %v", tt.post, tt.link, got, tt.want)
+		}
+	}
+}
+
 func TestPeriodStart(t *testing.T) {
 	zagreb, err := time.LoadLocation("Europe/Zagreb")
 	if err != nil {

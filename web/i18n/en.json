@@ -188,6 +188,13 @@
   "dash.tipSent": "Sent {n}",
   "dash.none": "None",
   "dash.unsubscribe": "Unsubscribe",
+  "dash.unsubscribed": "Unsubscribed",
+  "dash.unsubscribedOn": "Unsubscribed on {date}",
+  "dash.unsubscribeTitle": "Unsubscribe from {name}?",
+  "dash.unsubscribeOneClick": "HomeMail tells the sender that you want no more of this newsletter, the one-click way the newsletter offers. No page opens.",
+  "dash.unsubscribeByMail": "HomeMail sends a short mail from your address to {address}, the address the newsletter gives for unsubscribing.",
+  "dash.unsubscribedFrom": "Unsubscribed from {name}",
+  "dash.unsubscribePage": "Open its page",
   "dash.issues": {
     "one": "{n} issue · read {read} · {domain}",
     "other": "{n} issues · read {read} · {domain}"
@@ -470,5 +477,7 @@
   "update.tooLong": "The update takes long. See what it did on the server: journalctl -u homemail-update",
   "error.update_running": "An update is under way already.",
   "error.up_to_date": "This is the newest version already.",
-  "error.updater_not_installed": "The updater is not installed on the server; see docs/setup.md, \"Updating\"."
+  "error.updater_not_installed": "The updater is not installed on the server; see docs/setup.md, \"Updating\".",
+  "error.unsubscribe_failed": "{name} did not take the unsubscribe. Try its page instead.",
+  "error.no_unsubscribe_link": "This newsletter does not say how to unsubscribe."
 }

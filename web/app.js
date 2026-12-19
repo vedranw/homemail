@@ -3053,12 +3053,75 @@ function newsletterItems(list) {
       "li",
       {},
       el("span", { class: "news-name", title: n.address }, n.name),
-      n.unsubscribe
-        ? el("a", { class: "news-unsub", href: n.unsubscribe, target: "_blank", rel: "noopener noreferrer" }, t("dash.unsubscribe"))
-        : "",
+      unsubscribeControl(n),
       el("span", { class: "news-meta" }, t("dash.issues", { n: n.count, read: n.read, domain: n.domain })),
     ),
   );
+}
+
+// unsubscribeControl is how a newsletter is left. Most offer a one-click
+// unsubscribe (RFC 8058), or an address to mail: the server does those, and
+// remembers it. Opening such a link would do nothing, since it waits for a
+// POST. A web page is linked to, and the user goes on there.
+function unsubscribeControl(n) {
+  if (n.unsubscribed_at) {
+    return el(
+      "span",
+      { class: "news-unsub done", title: t("dash.unsubscribedOn", { date: dayFormat.format(new Date(n.unsubscribed_at)) }) },
+      t("dash.unsubscribed"),
+    );
+  }
+  switch (n.unsubscribe_by) {
+    case "one_click":
+    case "mail":
+      return el(
+        "button",
+        {
+          class: "news-unsub link-button",
+          type: "button",
+          "data-testid": "dash-unsubscribe-button",
+          onclick: (event) => unsubscribeFrom(n, event.currentTarget).catch(showError),
+        },
+        t("dash.unsubscribe"),
+      );
+    case "web":
+      return unsubscribePage(n, t("dash.unsubscribe"));
+    default:
+      return "";
+  }
+}
+
+// unsubscribePage links to the newsletter's own unsubscribe page.
+function unsubscribePage(n, text) {
+  return el("a", { class: "news-unsub", href: n.unsubscribe, target: "_blank", rel: "noopener noreferrer" }, text);
+}
+
+// unsubscribeFrom asks, then has the server unsubscribe from n. If the
+// sender does not take it, its link may still lead to a page that does.
+async function unsubscribeFrom(n, button) {
+  const byMail = n.unsubscribe_by === "mail";
+  const address = byMail ? decodeURIComponent(n.unsubscribe.slice("mailto:".length).split("?")[0]) : "";
+  const yes = await ask({
+    title: t("dash.unsubscribeTitle", { name: n.name }),
+    text: byMail ? t("dash.unsubscribeByMail", { address }) : t("dash.unsubscribeOneClick"),
+    ok: t("dash.unsubscribe"),
+  });
+  if (!yes) {
+    return;
+  }
+  button.disabled = true;
+  try {
+    await send("POST", `/api/stats/unsubscribe?account=${dash.account}`, { newsletter: n.key });
+  } catch (err) {
+    button.disabled = false;
+    if (err.body?.code === "unsubscribe_failed") {
+      button.replaceWith(unsubscribePage(n, t("dash.unsubscribePage")));
+    }
+    throw err;
+  }
+  n.unsubscribed_at = new Date().toISOString();
+  button.replaceWith(unsubscribeControl(n));
+  showNotice(t("dash.unsubscribedFrom", { name: n.name }));
 }
 
 // The account choice, with more than one account.

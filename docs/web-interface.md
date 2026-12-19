@@ -148,7 +148,15 @@ Below come a card for each mailbox and a dashboard of the last 7 days, or
   (notifications such as no-reply addresses) and as spam, plus what you sent;
 - a column per day;
 - the domains that sent the most and those that sent spam;
-- the newsletters, with how many issues you read and their unsubscribe link.
+- the newsletters, with how many issues you read, and Unsubscribe.
+
+Unsubscribe asks first, then does what the newsletter offers. Most offer a
+one-click unsubscribe: HomeMail tells the sender itself, and no page opens.
+Some give an address instead: HomeMail sends it a short mail from your
+address. Either way the newsletter then says Unsubscribed. The rest have a
+page, which opens in a new tab; what you do there HomeMail does not know.
+If a sender does not take the one-click unsubscribe, the button becomes a
+link to its page.
 
 It covers every message of the period, also those the sync has not
 downloaded; how it is counted is in
