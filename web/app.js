@@ -948,6 +948,7 @@ function messageItem(m) {
   if (m.starred) {
     subject.append(el("span", { class: "star", title: t("list.starred") }, icon("star", "filled"), " "));
   }
+  subject.append(...rowLabels(m));
   // A search result comes with the words searched for marked.
   subject.append(...(m.subject_marked?.length ? marked(m.subject_marked) : [m.subject || t("msg.noSubject")]));
   if (m.has_attachments) {
@@ -980,6 +981,40 @@ function messageItem(m) {
   );
   item.dataset.id = String(m.id);
   return item;
+}
+
+// rowLabels returns the chips of a line in the list, one for each label of
+// the message but the label shown, as in the sidebar's order. A click on
+// one opens that label instead of the message.
+function rowLabels(m) {
+  const shown = state.search === null ? state.mailbox?.id : null;
+  const ids = (m.labels ?? []).filter((id) => id !== shown);
+  const labels = sortMailboxes(state.mailboxes.filter((b) => ids.includes(b.id)));
+  return labels.map((b) =>
+    el(
+      "span",
+      {
+        class: b.color ? `row-label label-${b.color}` : "row-label",
+        title: t("labels.open", { name: b.name }),
+        "data-testid": "message-row-label",
+        onclick: (event) => {
+          event.preventDefault(); // not the message's link around it
+          event.stopPropagation();
+          location.hash = `#/mailbox/${b.id}`;
+        },
+      },
+      b.name,
+    ),
+  );
+}
+
+// redrawList draws the lines of the list again from what they were drawn
+// from, after the labels were renamed or coloured.
+function redrawList() {
+  for (const [id, m] of listData) {
+    listItem(id)?.replaceWith(messageItem(m));
+  }
+  markOpen();
 }
 
 // marked turns the pieces of a search result's text into text and <mark>s.
@@ -1158,6 +1193,10 @@ $("receipt-decline").addEventListener("click", () => answerReceipt(false));
 // message's line in the list. The body is not reloaded.
 function showFlags(m) {
   state.current = m;
+  if (listData.has(m.id)) {
+    // So that the line, drawn again later, shows what it shows now.
+    listData.set(m.id, { ...listData.get(m.id), ...m });
+  }
   // The sign of what the click makes it: a closed envelope for unread.
   setLabel($("toggle-seen"), m.seen ? "mail" : "mail-open", t(m.seen ? "msg.markUnread" : "msg.markRead"));
   setLabel($("toggle-star"), "star", t(m.starred ? "msg.unstar" : "msg.star"), m.starred ? "filled" : "");
@@ -1534,6 +1573,7 @@ $("label-form").addEventListener("submit", async (event) => {
   }
   closeLabelDialog();
   await loadMailboxes().catch(showError);
+  redrawList(); // its new name and colour on the lines of the list
   if (mailbox) {
     showNotice(t("label.saved", { name: saved.name }));
   } else if (onCreated) {
@@ -1571,6 +1611,7 @@ $("label-delete").addEventListener("click", async () => {
     location.hash = "#/";
   }
   await loadMailboxes().catch(showError);
+  redrawList(); // a deleted label is no more on any line
 });
 
 // --- Labels of the open message ---------------------------------------------------
@@ -1618,6 +1659,7 @@ async function changeLabels(add, remove) {
     }
   } else if (state.openId === id) {
     showMessageLabels(result.labels);
+    showFlags(state.current); // its line in the list, with the labels
   }
   await refreshCounts();
 }

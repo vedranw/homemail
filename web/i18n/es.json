@@ -402,6 +402,7 @@
   "labels.none": "Aún no hay etiquetas.",
   "labels.new": "Nueva etiqueta…",
   "labels.remove": "Quitar la etiqueta {name}",
+  "labels.open": "Abrir la etiqueta {name}",
   "labels.saved": "Etiquetas guardadas.",
   "error.invalid_label_name": "Eso no puede ser el nombre de una etiqueta: está vacío o es demasiado largo, tiene una parte vacía (como Trabajo//Viejo) o pertenece al servidor de correo (como INBOX).",
   "error.label_exists": "Ya hay una etiqueta o buzón con ese nombre.",

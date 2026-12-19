@@ -399,6 +399,7 @@
   "labels.none": "Noch keine Labels.",
   "labels.new": "Neues Label…",
   "labels.remove": "Label {name} entfernen",
+  "labels.open": "Label {name} öffnen",
   "labels.saved": "Labels gespeichert.",
   "error.invalid_label_name": "Das kann kein Labelname sein: Er ist leer oder zu lang, hat einen leeren Teil (etwa Arbeit//Alt) oder gehört dem Mailserver (etwa INBOX).",
   "error.label_exists": "Es gibt schon ein Label oder Postfach mit diesem Namen.",

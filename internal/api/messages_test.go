@@ -47,9 +47,9 @@ func TestListMessagesJSON(t *testing.T) {
 	// the next cursor of the last page; the end cursor is still there.
 	want := `{"messages":[` +
 		`{"id":9,"from":{"name":"Jane","email":"jane@example.com"},"to":[{"name":"John","email":"john@example.com"}],"outgoing":false,"subject":"Hello",` +
-		`"sent_at":"2026-11-05T20:30:00Z","seen":true,"starred":true,"has_attachments":true,"read_receipt":false},` +
+		`"sent_at":"2026-11-05T20:30:00Z","seen":true,"starred":true,"has_attachments":true,"read_receipt":false,"labels":[]},` +
 		`{"id":8,"from":{"name":"","email":"no-date@example.com"},"to":[],"outgoing":false,"subject":"",` +
-		`"sent_at":null,"seen":false,"starred":false,"has_attachments":false,"read_receipt":false}],` +
+		`"sent_at":null,"seen":false,"starred":false,"has_attachments":false,"read_receipt":false,"labels":[]}],` +
 		`"next_cursor":null,"end_cursor":"` + encodeCursor(store.Cursor{ID: 8}) + `"}`
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body =\n%s\nwant\n%s", got, want)
@@ -232,13 +232,12 @@ func TestGetMessageJSON(t *testing.T) {
 	// no content id; cc is [] and not null.
 	want := `{"id":5,"from":{"name":"Jane","email":"jane@example.com"},` +
 		`"to":[{"name":"","email":"me@example.com"}],"outgoing":false,"subject":"Plan",` +
-		`"sent_at":"2026-11-05T20:30:00Z","seen":true,"starred":false,"has_attachments":true,"read_receipt":false,` +
+		`"sent_at":"2026-11-05T20:30:00Z","seen":true,"starred":false,"has_attachments":true,"read_receipt":false,"labels":[12,15],` +
 		`"mailbox_id":1,"account":7,"cc":[],` +
 		`"message_id":"abc@example.com","size":2048,"text_body":"Hello","has_html":true,` +
 		`"attachments":[` +
 		`{"index":0,"filename":"plan.pdf","content_type":"application/pdf","size":1000,"inline":false,"on_server":false},` +
-		`{"index":1,"filename":"logo.png","content_type":"image/png","size":70,"inline":true,"on_server":false}],` +
-		`"labels":[12,15]}`
+		`{"index":1,"filename":"logo.png","content_type":"image/png","size":70,"inline":true,"on_server":false}]}`
 	if got := rec.Body.String(); got != want {
 		t.Errorf("body =\n%s\nwant\n%s", got, want)
 	}

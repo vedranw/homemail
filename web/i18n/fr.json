@@ -408,6 +408,7 @@
   "labels.none": "Aucun libellé pour l'instant.",
   "labels.new": "Nouveau libellé…",
   "labels.remove": "Retirer le libellé {name}",
+  "labels.open": "Ouvrir le libellé {name}",
   "labels.saved": "Libellés enregistrés.",
   "error.invalid_label_name": "Ce ne peut pas être le nom d'un libellé : il est vide ou trop long, a une partie vide (comme Travail//Ancien) ou appartient au serveur de messagerie (comme INBOX).",
   "error.label_exists": "Il existe déjà un libellé ou une boîte de ce nom.",

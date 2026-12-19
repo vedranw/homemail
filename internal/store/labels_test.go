@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/vedranw/homemail/internal/mail"
+	"github.com/vedranw/homemail/internal/search"
 )
 
 // labelNames returns the names of the account's mailboxes, sorted.
@@ -268,5 +269,84 @@ func TestAdoptUIDValidity(t *testing.T) {
 	}
 	if got, _ := s.MailboxByID(ctx, synced.ID); got.UIDValidity != 5 {
 		t.Errorf("synced mailbox UIDVALIDITY = %d, want its own 5 kept", got.UIDValidity)
+	}
+}
+
+func TestListAndSearchShowLabels(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	accountID, err := s.UpsertAccount(ctx, "me@example.com", "imap.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.UpsertAccount(ctx, "other@example.com", "imap.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mailbox := func(account int64, name, role string) Mailbox {
+		t.Helper()
+		mb, err := s.UpsertMailbox(ctx, account, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.SetMailboxRole(ctx, account, name, role); err != nil {
+			t.Fatal(err)
+		}
+		return mb
+	}
+	inbox := mailbox(accountID, "INBOX", "inbox")
+	all := mailbox(accountID, "[Gmail]/All Mail", "all")
+	work := mailbox(accountID, "Work", "")
+	travel := mailbox(accountID, "Travel", "")
+	theirs := mailbox(other, "Work", "")
+
+	facts := ServerFacts{Size: 1234, Date: time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)}
+	save := func(mb Mailbox, uid uint32, messageID, subject string, facts ServerFacts) {
+		t.Helper()
+		m := &mail.Message{MessageID: messageID, Subject: subject, Date: facts.Date}
+		if _, err := s.SaveMessage(ctx, mb.ID, uid, []byte("x"), nil, m, facts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	save(inbox, 1, "a@example.com", "labelled", facts)
+	save(all, 1, "a@example.com", "labelled", facts)
+	save(travel, 1, "a@example.com", "labelled", facts)
+	save(work, 1, "a@example.com", "labelled", facts)
+	save(theirs, 1, "a@example.com", "labelled", facts) // another account's
+	save(inbox, 2, "", "plain", ServerFacts{})
+
+	want := map[string][]int64{
+		"labelled": {min(work.ID, travel.ID), max(work.ID, travel.ID)},
+		"plain":    {},
+	}
+	list, err := s.ListMessages(ctx, inbox.ID, 10, Cursor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 2 {
+		t.Fatalf("listed %d messages, want 2", len(list))
+	}
+	for _, m := range list {
+		if !slices.Equal(m.Labels, want[m.Subject]) {
+			t.Errorf("list: labels of %q = %v, want %v", m.Subject, m.Labels, want[m.Subject])
+		}
+	}
+	// In a label, its own is among them.
+	inWork, err := s.ListMessages(ctx, work.ID, 10, Cursor{})
+	if err != nil || len(inWork) != 1 || !slices.Equal(inWork[0].Labels, want["labelled"]) {
+		t.Errorf("list of Work = %+v, %v; want the message with both labels", inWork, err)
+	}
+
+	found, err := s.Search(ctx, []int64{accountID}, search.Query{}, 10, Cursor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) != 2 {
+		t.Fatalf("found %d messages, want 2", len(found))
+	}
+	for _, r := range found {
+		if !slices.Equal(r.Labels, want[r.Subject]) {
+			t.Errorf("search: labels of %q = %v, want %v", r.Subject, r.Labels, want[r.Subject])
+		}
 	}
 }

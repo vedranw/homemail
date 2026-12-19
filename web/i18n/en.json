@@ -399,6 +399,7 @@
   "labels.none": "No labels yet.",
   "labels.new": "New label…",
   "labels.remove": "Take away the label {name}",
+  "labels.open": "Open the label {name}",
   "labels.saved": "Labels saved.",
   "error.invalid_label_name": "That cannot be a label's name: it is empty or too long, has an empty part (such as Work//Old), or belongs to the mail server (such as INBOX).",
   "error.label_exists": "There is a label or mailbox of that name already.",

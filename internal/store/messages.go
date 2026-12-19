@@ -27,6 +27,29 @@ type MessageSummary struct {
 	// ReadReceipt: a read receipt came back for it (only mail the account
 	// sent has one).
 	ReadReceipt bool
+	// Labels are the ids of the labels the message has, ascending (see
+	// LabelsOf). Only ListMessages and Search fill it in.
+	Labels []int64
+}
+
+// labelsColumn is the SQL of an int8[] with the labels of the message m (an
+// alias of messages), as LabelsOf finds them: its own mailbox if that is a
+// label, and the labels holding a copy of it. The copies are found through
+// messages_copy_idx; a message without a Message-ID or the server's facts
+// has none.
+func labelsColumn(m string) string {
+	// The aliases inside start with "label_", so that they do not hide the
+	// caller's.
+	return `ARRAY(
+		SELECT label_copy.mailbox_id
+		FROM messages label_copy JOIN mailboxes label_box ON label_box.id = label_copy.mailbox_id
+		WHERE ` + m + `.message_id <> '' AND label_copy.message_id = ` + m + `.message_id
+		  AND label_copy.server_size = ` + m + `.server_size AND label_copy.server_date = ` + m + `.server_date
+		  AND label_box.role = ''
+		  AND label_box.account_id = (SELECT label_own.account_id FROM mailboxes label_own WHERE label_own.id = ` + m + `.mailbox_id)
+		UNION
+		SELECT label_here.id FROM mailboxes label_here WHERE label_here.id = ` + m + `.mailbox_id AND label_here.role = ''
+		ORDER BY 1)`
 }
 
 // Cursor marks a place in a message list: the sort key of the last message of
@@ -195,7 +218,8 @@ func (s *Store) ListMessages(ctx context.Context, mailboxID int64, limit int, af
 		       EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = m.id AND NOT a.inline),
 		       m.message_id <> '' AND EXISTS (
 		           SELECT 1 FROM read_receipts r JOIN mailboxes mb ON mb.account_id = r.account_id
-		           WHERE mb.id = m.mailbox_id AND r.message_id = m.message_id)
+		           WHERE mb.id = m.mailbox_id AND r.message_id = m.message_id),
+		       ` + labelsColumn("m") + `
 		FROM messages m
 		WHERE mailbox_id = $1 AND NOT from_search`
 	args := []any{mailboxID, limit}
@@ -224,7 +248,7 @@ func (s *Store) ListMessages(ctx context.Context, mailboxID int64, limit int, af
 			sentAt *time.Time
 		)
 		err := rows.Scan(&ms.ID, &ms.UID, &ms.From.Name, &ms.From.Email, &to, &ms.Subject, &sentAt,
-			&ms.Flags, &ms.HasAttachments, &ms.ReadReceipt)
+			&ms.Flags, &ms.HasAttachments, &ms.ReadReceipt, &ms.Labels)
 		if err != nil {
 			return nil, fmt.Errorf("scan message row: %w", err)
 		}

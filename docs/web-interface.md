@@ -91,8 +91,10 @@ those are. The colours are kept by HomeMail alone. A label deleted or renamed
 in another program is gone from here with the next sync, and a renamed one
 comes back under its new name.
 
-The labels of the open message are under its subject, each in its colour: a
-click opens the label, the × takes it away. Labels in the toolbar lists all
+In the list, a message's labels stand before its subject, all but the
+label shown; a click on one opens it. The labels of the open message are
+under its subject, each in its colour: a click opens the label, the × takes
+it away. Labels in the toolbar lists all
 of the account's labels to tick and untick, and New label… makes one and
 gives it to the message at once. With Gmail the message stays one message
 with several labels. Other servers keep a copy in each folder, which is

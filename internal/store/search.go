@@ -100,7 +100,8 @@ func (s *Store) Search(ctx context.Context, accountIDs []int64, q search.Query, 
 		       EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = h.id AND NOT a.inline),
 		       h.mailbox_id, h.name, h.role, h.account_id,
 		       left(b.text_body, 20000),
-		       CASE WHEN b.text_body = '' THEN left(b.html_body, 60000) ELSE '' END
+		       CASE WHEN b.text_body = '' THEN left(b.html_body, 60000) ELSE '' END,
+		       ` + labelsColumn("b") + `
 		FROM hits h
 		JOIN messages b ON b.id = h.id`
 	if after.ID != 0 {
@@ -127,7 +128,7 @@ func (s *Store) Search(ctx context.Context, accountIDs []int64, q search.Query, 
 			textBody, html string
 		)
 		err := rows.Scan(&r.ID, &r.UID, &r.From.Name, &r.From.Email, &to, &r.Subject, &sentAt,
-			&r.Flags, &r.HasAttachments, &r.MailboxID, &r.Mailbox, &r.Role, &r.AccountID, &textBody, &html)
+			&r.Flags, &r.HasAttachments, &r.MailboxID, &r.Mailbox, &r.Role, &r.AccountID, &textBody, &html, &r.Labels)
 		if err != nil {
 			return nil, fmt.Errorf("scan search row: %w", err)
 		}

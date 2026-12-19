@@ -422,6 +422,7 @@
   "labels.none": "Još nema labela.",
   "labels.new": "Nova labela…",
   "labels.remove": "Ukloni labelu {name}",
+  "labels.open": "Otvori labelu {name}",
   "labels.saved": "Labele su spremljene.",
   "error.invalid_label_name": "To ne može biti naziv labele: prazan je ili predug, ima prazan dio (npr. Posao//Staro) ili pripada mail serveru (npr. INBOX).",
   "error.label_exists": "Labela ili pretinac s tim nazivom već postoji.",
