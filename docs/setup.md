@@ -110,7 +110,8 @@ the new version and waits until it answers, writing how far it got for the
 dialog. With `UPDATE_BACKUP=true` in `.env` it first backs up the database
 with a `backup.sh` of your own in the folder (the commands under Backing
 up, below, say); by default it does not, as that takes a while and a
-nightly backup does the same. The worst a request can do is install the newest release.
+nightly backup does the same. The worst a request can do is install the
+newest release.
 To set it up, once, in the folder of `docker-compose.yml`:
 
 ```
@@ -249,20 +250,65 @@ HTTPS, and tell the server the address it is reached at with `PUBLIC_URL`:
 requests to that name are let in, and the login cookie is then sent over
 HTTPS only.
 
-**Tailscale** (nothing open to the internet: only your own devices, in your
-tailnet, reach it). With Tailscale on this machine and on the phone:
+**Tailscale** puts your devices in a private network of their own, a
+tailnet, so nothing is opened to the internet and no port is forwarded on
+the router: only devices logged in to your Tailscale account reach
+HomeMail. It is free for personal use. Once:
 
-```
-tailscale serve --bg 8080
-```
+1. Make an account at [tailscale.com](https://tailscale.com) (a Google,
+   Microsoft or GitHub login does).
+2. In its admin console, under **DNS**, leave **MagicDNS** on and turn on
+   **HTTPS Certificates**. That gives the machine a name such as
+   `homeserver.tail1234.ts.net` with a real certificate.
+3. On the machine that runs HomeMail, install Tailscale and log in; the
+   second command prints a link to open in a browser:
 
-It serves `https://<machine>.<tailnet>.ts.net` with a certificate and passes
-the requests on to port 8080. In `.env`:
+   ```
+   curl -fsSL https://tailscale.com/install.sh | sh
+   sudo tailscale up
+   ```
 
-```
-PUBLIC_URL=https://laptop.tail1234.ts.net
-TRUSTED_PROXIES=127.0.0.1
-```
+4. Let Tailscale serve HomeMail over HTTPS, to the address and port it is
+   published on. With HomeMail on this machine only (the default):
+
+   ```
+   sudo tailscale serve --bg 8080
+   ```
+
+   On a home server with `HOMEMAIL_BIND=192.168.1.50`, the port is not on
+   `localhost`, so name the address:
+
+   ```
+   sudo tailscale serve --bg http://192.168.1.50:8080
+   ```
+
+   `--bg` keeps it on, also after a restart. `tailscale serve status` shows
+   the address it serves, such as `https://homeserver.tail1234.ts.net`, and
+   `tailscale serve reset` stops it.
+
+5. Put that address in `.env`, and start HomeMail again with
+   `docker compose up -d`:
+
+   ```
+   PUBLIC_URL=https://homeserver.tail1234.ts.net
+   TRUSTED_PROXIES=172.16.0.0/12,192.168.1.50
+   ```
+
+   `TRUSTED_PROXIES` is where Tailscale's requests come from, see below.
+   For HomeMail in Docker that is Docker's network, and on a home server
+   also the machine's own address; for HomeMail run without Docker it is
+   `127.0.0.1`. To check it, log in from the phone: the `ip` of that login
+   in `docker compose logs homemail` should be the phone's Tailscale
+   address (`100.x.y.z`), not one of these.
+
+6. On the phone (or any other computer), install the Tailscale app, log in
+   with the same account, and open the address. Install HomeMail from there
+   as an app, and turn notifications on.
+
+To let someone else in, such as family, share the machine with them in the
+admin console (**Share** next to it) or invite them to the tailnet, and add
+them as a [user](#more-users) of HomeMail. Without Tailscale on a device,
+the address does not open.
 
 **A domain and Caddy**, which gets a certificate by itself. A Caddyfile:
 

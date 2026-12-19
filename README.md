@@ -39,7 +39,8 @@ the mail server in the background instead and answers you from its own copy.
 
 - **Web interface** for computer and phone, installable as an app, in light
   or dark colours, in English, German, French, Spanish or Croatian. Mailboxes
-  in Gmail's order, a list that loads older mail as you scroll, safe display
+  as a small tree (Starred and Important under Inbox, Sent and Drafts under
+  Outgoing mail), a list that loads older mail as you scroll, safe display
   of HTML mail.
 - **Several accounts**: Gmail, iCloud, Yahoo, Fastmail, GMX, your company's
   server, any IMAP account. A wizard finds the servers from the address and
@@ -62,10 +63,11 @@ the mail server in the background instead and answers you from its own copy.
   app is closed.
 - **Organising**: read and unread, star, move, delete, spam and not spam,
   delete forever and empty Trash, for one message or many ticked at once.
-  **Labels** in colours, kept on the mail server (Gmail's labels, other
-  servers' folders), shown on each line of the list.
+  **Archive** takes mail out of the inbox without deleting it. **Labels**
+  in colours, kept on the mail server (Gmail's labels, other servers'
+  folders), shown on each line of the list.
 - **Updates in a click**: the admin sees when a new release is out, and on a
-  home server one button backs up and installs it.
+  home server one button installs it (backing up first, if you want).
 - **Large attachments on demand**: a mail with a 17 MB video arrives in a
   second; the video is fetched when you open it.
 - **Privacy and safety**: external images in mail are blocked, and tracking
