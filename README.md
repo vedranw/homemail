@@ -64,6 +64,8 @@ the mail server in the background instead and answers you from its own copy.
   delete forever and empty Trash, for one message or many ticked at once.
   **Labels** in colours, kept on the mail server (Gmail's labels, other
   servers' folders), shown on each line of the list.
+- **Updates in a click**: the admin sees when a new release is out, and on a
+  home server one button backs up and installs it.
 - **Large attachments on demand**: a mail with a 17 MB video arrives in a
   second; the video is fetched when you open it.
 - **Privacy and safety**: external images in mail are blocked, and tracking

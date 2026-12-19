@@ -18,6 +18,7 @@ import (
 	"github.com/vedranw/homemail/internal/auth"
 	"github.com/vedranw/homemail/internal/config"
 	"github.com/vedranw/homemail/internal/events"
+	"github.com/vedranw/homemail/internal/update"
 	"github.com/vedranw/homemail/internal/version"
 	"github.com/vedranw/homemail/web"
 )
@@ -125,6 +126,12 @@ func serve(ctx context.Context, cfg config.Config) error {
 		logger.Info("syncing automatically", "every", cfg.Sync.Interval)
 	}
 
+	// The admin's Updates dialog: GitHub is asked only when they look.
+	var releases *update.Checker
+	if cfg.Update.Check {
+		releases = update.NewChecker(update.ReleasesURL, version.String())
+	}
+
 	srv := &http.Server{
 		Handler: api.NewRouter(api.Options{
 			Store:    st,
@@ -138,6 +145,9 @@ func serve(ctx context.Context, cfg config.Config) error {
 			PublicURLs:     cfg.HTTP.PublicURLs,
 			TrustedProxies: cfg.HTTP.TrustedProxies,
 			SetupCode:      setupCode,
+
+			Releases: releases,
+			Updater:  update.Updater{Dir: cfg.Update.Dir},
 		}),
 		ReadHeaderTimeout: readHeaderTimeout,
 		IdleTimeout:       idleTimeout,

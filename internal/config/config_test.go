@@ -317,6 +317,36 @@ func TestLoadWebDir(t *testing.T) {
 	}
 }
 
+func TestLoadUpdate(t *testing.T) {
+	t.Setenv("DATABASE_URL", testDatabaseURL)
+	for _, tt := range []struct {
+		check, dir string
+		want       Update
+		wantErr    bool
+	}{
+		{"", "", Update{Check: true}, false},
+		{"false", "/update", Update{Check: false, Dir: "/update"}, false},
+		{"true", "", Update{Check: true}, false},
+		{"sometimes", "", Update{}, true},
+	} {
+		t.Setenv("UPDATE_CHECK", tt.check)
+		t.Setenv("UPDATE_DIR", tt.dir)
+		got, err := Load()
+		if tt.wantErr {
+			if err == nil || !strings.Contains(err.Error(), "UPDATE_CHECK") {
+				t.Errorf("UPDATE_CHECK=%q: error = %v, want it to mention UPDATE_CHECK", tt.check, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Update != tt.want {
+			t.Errorf("UPDATE_CHECK=%q UPDATE_DIR=%q: %+v, want %+v", tt.check, tt.dir, got.Update, tt.want)
+		}
+	}
+}
+
 func TestLoadSMTP(t *testing.T) {
 	setBase := func(t *testing.T) {
 		t.Helper()

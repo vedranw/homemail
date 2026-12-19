@@ -20,3 +20,6 @@ tmp/
 
 # Editor settings, each person's own
 .vscode/
+
+# The folder the Update button shares with the updater (docker-compose.yml).
+/update/

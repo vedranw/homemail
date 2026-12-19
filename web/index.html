@@ -168,7 +168,7 @@
     <a id="new-message" data-testid="new-message-button" class="button primary" href="#/compose"><svg class="icon" aria-hidden="true"><use href="#i-compose"/></svg><span data-i18n="header.newMessage">New message</span></a>
     <!-- popovertarget: a click opens and closes the menu, no script needed. -->
     <button id="user-button" data-testid="user-menu-button" class="user-button" type="button" popovertarget="user-menu">
-      <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span id="user"></span><svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
+      <svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><span id="user"></span><span id="user-dot" class="update-dot" hidden></span><svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg>
     </button>
   </span>
 </header>
@@ -190,6 +190,9 @@
   <a class="menu-item" href="#/accounts" data-testid="accounts-link"><svg class="icon" aria-hidden="true"><use href="#i-at"/></svg><span data-i18n="menu.accounts">Accounts</span></a>
   <!-- Only for an admin. -->
   <a id="users-link" class="menu-item" href="#/users" data-testid="users-link" hidden><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg><span data-i18n="menu.users">Users</span></a>
+  <!-- Only for an admin: is there a newer release, and installing it. The
+       badge shows when there is. -->
+  <button id="updates" data-testid="updates-button" class="menu-item" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="menu.updates">Updates</span> <span id="updates-badge" data-testid="updates-badge" class="update-badge" data-i18n="update.badge" hidden>New</span></button>
   <button id="change-password" data-testid="change-password-button" class="menu-item" type="button"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg><span data-i18n="menu.changePassword">Change password</span></button>
   <!-- Only where the browser offers to install the page as an app. -->
   <button id="install" data-testid="install-button" class="menu-item" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span data-i18n="menu.install">Install as an app</span></button>
@@ -561,6 +564,30 @@
     <div class="modal-actions">
       <button id="password-cancel" data-testid="password-cancel-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="dialog.cancel">Cancel</span></button>
       <button class="primary" type="submit" data-testid="password-save-button"><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg><span data-i18n="password.save">Save password</span></button>
+    </div>
+  </form>
+</dialog>
+
+<!-- The admin's Updates: this version, the newest release, and the Update
+     button when the machine has the updater (scripts/install-updater.sh).
+     drawUpdate() in app.js fills it. -->
+<dialog id="update-dialog" data-testid="update-dialog" class="modal modal-small" aria-labelledby="update-dialog-title">
+  <form id="update-form" method="dialog">
+    <div class="modal-head">
+      <h2 id="update-dialog-title" data-i18n="menu.updates">Updates</h2>
+      <button id="update-dialog-close" class="modal-close" type="button" data-testid="update-dialog-close-button" aria-label="Close" data-i18n-label="wizard.close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <dl class="update-facts">
+      <dt data-i18n="update.current">This version</dt><dd id="update-current" data-testid="update-current"></dd>
+      <dt data-i18n="update.latest">Newest release</dt><dd id="update-latest" data-testid="update-latest"></dd>
+    </dl>
+    <p id="update-text" data-testid="update-text" class="update-text" role="status"></p>
+    <!-- Without the updater: what to run on the server instead. -->
+    <pre id="update-command" data-testid="update-command" class="update-command" hidden>docker compose pull &amp;&amp; docker compose up -d</pre>
+    <p id="update-checked" class="muted update-checked"></p>
+    <div class="modal-actions">
+      <button id="update-check" data-testid="update-check-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg><span data-i18n="update.check">Check now</span></button>
+      <button id="update-start" data-testid="update-start-button" class="primary" type="button" hidden></button>
     </div>
   </form>
 </dialog>

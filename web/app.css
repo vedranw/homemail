@@ -435,6 +435,65 @@ mark {
   color: var(--muted);
 }
 
+/* A dot on the user button, and a badge in the menu, while a newer
+   release is out (for an admin). */
+.update-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.update-badge {
+  margin-left: auto;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* The Updates dialog: two facts, what to do, and the command by hand. */
+.update-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 1rem;
+  margin: 0;
+}
+
+.update-facts dt {
+  color: var(--muted);
+}
+
+.update-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.update-facts dd a {
+  font-weight: normal;
+  color: var(--accent);
+}
+
+.update-text {
+  margin: 0;
+}
+
+.update-command {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  overflow-x: auto;
+  border-radius: 6px;
+  background: var(--hover);
+  font-size: 0.85rem;
+}
+
+.update-checked {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
 /* The button of the open menu keeps the accent line. */
 body:has(#user-menu:popover-open) .user-button {
   border-color: var(--accent);

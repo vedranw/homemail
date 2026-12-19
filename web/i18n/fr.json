@@ -456,5 +456,28 @@
   "bulk.confirmForever": {
     "one": "Supprimer définitivement {n} message ? Cette action est irréversible.",
     "other": "Supprimer définitivement {n} messages ? Cette action est irréversible."
-  }
+  },
+  "menu.updates": "Mises à jour",
+  "update.badge": "Nouveau",
+  "update.current": "Cette version",
+  "update.latest": "Dernière version publiée",
+  "update.check": "Vérifier",
+  "update.checkOff": "Non vérifié (UPDATE_CHECK=false)",
+  "update.notes": "nouveautés",
+  "update.checked": "Vérifié {ago}.",
+  "update.checkFailed": "Impossible de demander la dernière version à GitHub. Réessayez plus tard.",
+  "update.newest": "Vous avez la dernière version.",
+  "update.newer": "La version {version} est sortie. La mise à jour sauvegarde d'abord la base de données, puis HomeMail redémarre, ce qui prend environ une minute.",
+  "update.byHand": "La version {version} est sortie. Pour l'installer, lancez ceci dans le dossier de HomeMail sur le serveur, ou installez le bouton de mise à jour (docs/setup.md, \"Updating\") :",
+  "update.start": "Mettre à jour vers {version}",
+  "update.step.pull": "Téléchargement de la nouvelle version…",
+  "update.step.backup": "Sauvegarde de la base de données…",
+  "update.step.restart": "Démarrage de la nouvelle version…",
+  "update.restarting": "HomeMail redémarre…",
+  "update.done": "Mis à jour vers {version}. Chargement…",
+  "update.failed": "La dernière mise à jour a échoué : {error}",
+  "update.tooLong": "La mise à jour prend du temps. Pour voir ce qu'elle a fait, sur le serveur : journalctl -u homemail-update",
+  "error.update_running": "Une mise à jour est déjà en cours.",
+  "error.up_to_date": "C'est déjà la dernière version.",
+  "error.updater_not_installed": "Le programme de mise à jour n'est pas installé sur le serveur ; voir docs/setup.md, \"Updating\"."
 }

@@ -3574,6 +3574,147 @@ $("show-images").addEventListener("click", () => {
   $("images-bar").hidden = true;
 });
 
+// --- Updates -------------------------------------------------------------------
+//
+// For an admin: whether a newer release is out (the server asks GitHub), and
+// the button that installs it. The server cannot do that itself, from
+// inside its container: it asks the updater on the machine
+// (scripts/install-updater.sh), which backs up, pulls the new image and
+// restarts HomeMail, and says how far it got. Where there is none, the
+// dialog shows the command to run instead.
+
+let updateInfo = null; // what GET /api/update last said
+
+async function loadUpdate(fresh = false) {
+  updateInfo = await api(`/api/update${fresh ? "?fresh=1" : ""}`);
+  drawUpdate();
+  return updateInfo;
+}
+
+function updateRunning(u) {
+  return u?.updater.installed && u.updater.state === "running";
+}
+
+// drawUpdate fills the dialog, and the badges in the menu, from updateInfo.
+function drawUpdate() {
+  const u = updateInfo;
+  if (!u) {
+    return;
+  }
+  $("updates-badge").hidden = !u.newer;
+  $("user-dot").hidden = !u.newer;
+  $("update-current").textContent = u.current;
+
+  const latest = $("update-latest");
+  if (!u.check) {
+    latest.textContent = t("update.checkOff");
+  } else if (u.latest) {
+    latest.replaceChildren(
+      `${u.latest.version} · ${dayFormat.format(new Date(u.latest.published_at))} · `,
+      el("a", { href: u.latest.url, target: "_blank", rel: "noopener", "data-testid": "update-notes-link" }, t("update.notes")),
+    );
+  } else {
+    latest.textContent = "—";
+  }
+  $("update-checked").textContent = u.checked_at ? t("update.checked", { ago: syncedAgo(new Date(u.checked_at)) }) : "";
+
+  const running = updateRunning(u);
+  const updater = u.updater;
+  let text;
+  if (running) {
+    text = t(`update.step.${updater.step || "pull"}`);
+  } else if (updater.state === "failed") {
+    text = t("update.failed", { error: updater.error || "" });
+  } else if (u.check_error && !u.latest) {
+    text = t("update.checkFailed");
+  } else if (u.newer) {
+    text = t(updater.installed ? "update.newer" : "update.byHand", { version: u.latest.version });
+  } else if (!u.check) {
+    text = "";
+  } else {
+    text = t("update.newest");
+  }
+  $("update-text").textContent = text;
+  $("update-text").classList.toggle("form-error", !running && updater.state === "failed");
+  $("update-command").hidden = !u.newer || updater.installed;
+  const start = $("update-start");
+  start.hidden = !u.newer || !updater.installed || running;
+  if (u.latest) {
+    setLabel(start, "download", t("update.start", { version: u.latest.version }));
+  }
+  $("update-check").hidden = !u.check || running;
+}
+
+async function openUpdateDialog() {
+  $("user-menu").hidePopover();
+  drawUpdate();
+  $("update-dialog").showModal();
+  await loadUpdate();
+}
+
+// startUpdate asks for the update, then follows it: the server goes away
+// while it restarts, and comes back as the new version, which the page
+// then loads.
+async function startUpdate() {
+  const before = updateInfo?.current;
+  const asked = Date.now();
+  $("update-start").disabled = true;
+  try {
+    await send("POST", "/api/update");
+  } finally {
+    $("update-start").disabled = false;
+  }
+  $("update-start").hidden = true;
+  $("update-check").hidden = true;
+  $("update-text").textContent = t("update.step.pull");
+  const until = asked + 15 * 60 * 1000;
+  while (Date.now() < until) {
+    await sleep(2000);
+    let u;
+    try {
+      u = await api("/api/update");
+    } catch {
+      $("update-text").textContent = t("update.restarting"); // it is down for a moment
+      continue;
+    }
+    updateInfo = u;
+    if (u.current !== before) {
+      $("update-text").textContent = t("update.done", { version: u.current });
+      await sleep(1500);
+      location.reload(); // the new version's interface
+      return;
+    }
+    const at = u.updater.at ? Date.parse(u.updater.at) : 0;
+    if (at >= asked - 5000 && ["failed", "current"].includes(u.updater.state)) {
+      drawUpdate();
+      if (u.updater.state === "current") {
+        $("update-text").textContent = t("update.newest");
+      }
+      return;
+    }
+    drawUpdate();
+  }
+  $("update-text").textContent = t("update.tooLong");
+}
+
+$("updates").addEventListener("click", () => {
+  openUpdateDialog().catch(showError);
+});
+$("update-dialog-close").addEventListener("click", () => $("update-dialog").close());
+$("update-check").addEventListener("click", async () => {
+  $("update-check").disabled = true;
+  try {
+    await loadUpdate(true);
+  } catch (err) {
+    showError(err);
+  } finally {
+    $("update-check").disabled = false;
+  }
+});
+$("update-start").addEventListener("click", () => {
+  startUpdate().catch(showError);
+});
+
 // --- Logging in ----------------------------------------------------------------
 
 // startApp shows the mail client and loads the mail. It runs after the page
@@ -3589,6 +3730,11 @@ function startApp(me) {
   const username = me.username;
   state.admin = me.admin;
   $("users-link").hidden = !me.admin;
+  $("updates").hidden = !me.admin;
+  if (me.admin) {
+    // Only to show the badge: the server asks GitHub at most once a day.
+    loadUpdate().catch(() => {});
+  }
   $("password-change").hidden = true;
   $("app-version").textContent = me.version ? `Mail Dashboard ${me.version}` : "";
   state.signedOut = false;

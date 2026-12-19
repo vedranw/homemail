@@ -41,6 +41,7 @@ type Config struct {
 	Sync     Sync
 	SMTP     SMTP
 	HTTP     HTTP
+	Update   Update
 	// SecretKey encrypts the passwords of accounts kept in the database
 	// (see internal/secret): SECRET_KEY, or else the key kept in
 	// SecretKeyFile; nil if neither is there yet. The account in this file
@@ -89,6 +90,17 @@ type HTTP struct {
 	// of the copy built into the program, so that changes to it show without
 	// a new build. For development: WEB_DIR=web.
 	WebDir string
+}
+
+// Update holds the settings of the admin's Updates dialog (internal/update).
+type Update struct {
+	// Check lets the server ask GitHub whether a newer release is out, at
+	// most once a day and only when an admin looks: UPDATE_CHECK,
+	// true unless set to false.
+	Check bool
+	// Dir is the folder shared with the machine's updater (UPDATE_DIR);
+	// "" for none. The Compose file sets it.
+	Dir string
 }
 
 // SMTP holds the settings needed to send mail. Username and Password default
@@ -306,10 +318,20 @@ func Load() (Config, error) {
 		}
 	}
 
+	update := Update{Check: true, Dir: get("UPDATE_DIR")}
+	if v := get("UPDATE_CHECK"); v != "" {
+		check, err := strconv.ParseBool(v)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("UPDATE_CHECK: %q is not a valid boolean", v))
+		} else {
+			update.Check = check
+		}
+	}
+
 	if err := errors.Join(errs...); err != nil {
 		return Config{}, err
 	}
-	return Config{IMAP: imap, Database: db, Sync: sync, SMTP: smtp, HTTP: httpCfg, SecretKey: secretKey, SecretKeyFile: keyFile}, nil
+	return Config{IMAP: imap, Database: db, Sync: sync, SMTP: smtp, HTTP: httpCfg, Update: update, SecretKey: secretKey, SecretKeyFile: keyFile}, nil
 }
 
 // list splits a comma-separated value, leaving out empty parts.

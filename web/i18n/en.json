@@ -447,5 +447,28 @@
   "bulk.confirmForever": {
     "one": "Delete {n} message forever? This cannot be undone.",
     "other": "Delete {n} messages forever? This cannot be undone."
-  }
+  },
+  "menu.updates": "Updates",
+  "update.badge": "New",
+  "update.current": "This version",
+  "update.latest": "Newest release",
+  "update.check": "Check now",
+  "update.checkOff": "Not checked (UPDATE_CHECK=false)",
+  "update.notes": "what's new",
+  "update.checked": "Checked {ago}.",
+  "update.checkFailed": "GitHub could not be asked for the newest release. Try again later.",
+  "update.newest": "You have the newest version.",
+  "update.newer": "{version} is out. The update backs up the database first, then HomeMail restarts, which takes about a minute.",
+  "update.byHand": "{version} is out. To install it, run this in HomeMail's folder on the server, or set up the Update button (docs/setup.md, \"Updating\"):",
+  "update.start": "Update to {version}",
+  "update.step.pull": "Getting the new version…",
+  "update.step.backup": "Backing up the database…",
+  "update.step.restart": "Starting the new version…",
+  "update.restarting": "HomeMail is restarting…",
+  "update.done": "Updated to {version}. Loading it…",
+  "update.failed": "The last update did not work: {error}",
+  "update.tooLong": "The update takes long. See what it did on the server: journalctl -u homemail-update",
+  "error.update_running": "An update is under way already.",
+  "error.up_to_date": "This is the newest version already.",
+  "error.updater_not_installed": "The updater is not installed on the server; see docs/setup.md, \"Updating\"."
 }

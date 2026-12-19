@@ -95,7 +95,36 @@ docker compose pull && docker compose up -d
 ```
 
 `HOMEMAIL_VERSION=0.4` in `.env` stays on 0.4 and takes only its fixes;
-`0.4.1` stays on that one.
+`0.4.1` stays on that one. An admin sees under **Updates** in the menu
+(with a dot on their name while there is one) whether a newer release is
+out: the server asks GitHub, at most once a day and only while an
+admin uses the page (Check now asks at once), and `UPDATE_CHECK=false`
+turns that off.
+
+**The Update button** of that dialog installs it, once the machine has the
+updater. HomeMail cannot replace itself from inside its container, and
+the power to would be power over the whole machine; instead it leaves a
+request in the folder `update/`, which it shares with the machine, and a
+systemd unit there runs `update.sh` as you: it gets the new image, backs up
+the database with a `backup.sh` of your own if the folder has one (the
+commands under Backing up, below, say),
+starts the new version and waits until it answers, writing how far it got
+for the dialog. The worst a request can do is install the newest release.
+To set it up, once, in the folder of `docker-compose.yml`:
+
+```
+curl -fsSLO https://raw.githubusercontent.com/vedranw/homemail/main/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/vedranw/homemail/main/scripts/update.sh
+curl -fsSLO https://raw.githubusercontent.com/vedranw/homemail/main/scripts/install-updater.sh
+chmod +x update.sh install-updater.sh
+sudo ./install-updater.sh
+docker compose up -d                  # HomeMail now shares update/
+```
+
+`./update.sh` also updates by hand, the same way. What an update did:
+`journalctl -u homemail-update`. Your own changes to the Compose file
+belong in `docker-compose.override.yml`, which the new
+`docker-compose.yml` does not overwrite.
 
 **Backing up** the database and the [secret key](#the-secret-key), which
 belong together:
@@ -275,6 +304,9 @@ Passwords are never printed: the configuration masks them when shown.
 | `SYNC_INITIAL_LIMIT` | `50` | How many of the newest messages the first sync of a mailbox downloads; older ones come on demand |
 | `SYNC_INTERVAL` | `5m` | How often `serve` syncs on its own, as a Go duration (`90s`, `5m`, `1h`); `0` turns it off; at least `30s` |
 | `SYNC_MAILBOXES` | all | Comma-separated mailboxes to sync besides INBOX, as the server names them, e.g. `[Gmail]/Sent Mail, [Gmail]/Trash`; only for the `.env` account |
+| `HOMEMAIL_VERSION`, `HOMEMAIL_IMAGE` | `latest`, `ghcr.io/vedranw/homemail` | Used by `docker-compose.yml`: which release runs (`0.5` takes only its fixes), and from which registry |
+| `UPDATE_CHECK` | `true` | Let the server ask GitHub whether a newer release is out, for the admin's Updates dialog; `false` never asks |
+| `UPDATE_DIR` | `/update` in Docker | The folder shared with the machine's updater, for the Update button (see [On a home server](#on-a-home-server)) |
 | `WEB_DIR` | | Read the web interface from this folder instead of the built-in copy (development) |
 | `TEST_DATABASE_URL` | | Database for the integration tests, see [Development](development.md) |
 

@@ -214,6 +214,16 @@ sees. The admin, the first user, adds the others under Users in the menu:
 Someone who uses it alone never needs this page. More is in
 [More users](setup.md#more-users).
 
+## Updates
+
+The admin also has **Updates** in the menu: the version that runs, the
+newest release with what is new in it, and Check now. While a newer one is
+out, a dot shows on their name. Where the server has the updater, Update
+to … installs it: it backs up the database, HomeMail restarts, and after
+about a minute the page loads the new version. Elsewhere the dialog shows
+the command to run on the server; see
+[Updating](setup.md#on-a-home-server).
+
 ## Installing it as an app
 
 Over HTTPS (or on `localhost`) the interface can be installed as an app, with

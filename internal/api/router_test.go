@@ -28,6 +28,7 @@ import (
 	"github.com/vedranw/homemail/internal/search"
 	"github.com/vedranw/homemail/internal/store"
 	"github.com/vedranw/homemail/internal/syncer"
+	"github.com/vedranw/homemail/internal/update"
 )
 
 func TestMain(m *testing.M) {
@@ -429,12 +430,14 @@ type testEnv struct {
 	stats  Stats      // nil: no dashboard
 	// accounts, if set, replaces the one account made of the fields above.
 	accounts *fakeAccounts
-	public   []*url.URL     // PUBLIC_URL
-	proxies  []string       // TRUSTED_PROXIES
-	web      fs.FS          // nil: no interface
-	broker   *events.Broker // nil: no /api/events
-	notify   Notifications  // nil: no /api/push
-	setup    string         // the setup code; "": none
+	public   []*url.URL      // PUBLIC_URL
+	proxies  []string        // TRUSTED_PROXIES
+	web      fs.FS           // nil: no interface
+	broker   *events.Broker  // nil: no /api/events
+	notify   Notifications   // nil: no /api/push
+	setup    string          // the setup code; "": none
+	releases *update.Checker // nil: UPDATE_CHECK=false
+	updater  update.Updater
 }
 
 // do sends req to a router built from e and returns the answer.
@@ -473,6 +476,9 @@ func (e testEnv) router() http.Handler {
 		PublicURLs:     e.public,
 		TrustedProxies: e.proxies,
 		SetupCode:      e.setup,
+
+		Releases: e.releases,
+		Updater:  e.updater,
 	})
 }
 

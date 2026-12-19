@@ -447,5 +447,28 @@
   "bulk.confirmForever": {
     "one": "{n} Nachricht endgültig löschen? Das kann nicht rückgängig gemacht werden.",
     "other": "{n} Nachrichten endgültig löschen? Das kann nicht rückgängig gemacht werden."
-  }
+  },
+  "menu.updates": "Updates",
+  "update.badge": "Neu",
+  "update.current": "Diese Version",
+  "update.latest": "Neuestes Release",
+  "update.check": "Jetzt prüfen",
+  "update.checkOff": "Nicht geprüft (UPDATE_CHECK=false)",
+  "update.notes": "Neuerungen",
+  "update.checked": "Geprüft {ago}.",
+  "update.checkFailed": "GitHub konnte nicht nach dem neuesten Release gefragt werden. Versuch es später noch einmal.",
+  "update.newest": "Du hast die neueste Version.",
+  "update.newer": "{version} ist erschienen. Das Update sichert zuerst die Datenbank, dann startet HomeMail neu, was etwa eine Minute dauert.",
+  "update.byHand": "{version} ist erschienen. Zum Installieren führe dies im Ordner von HomeMail auf dem Server aus, oder richte den Update-Knopf ein (docs/setup.md, \"Updating\"):",
+  "update.start": "Auf {version} aktualisieren",
+  "update.step.pull": "Lade die neue Version…",
+  "update.step.backup": "Sichere die Datenbank…",
+  "update.step.restart": "Starte die neue Version…",
+  "update.restarting": "HomeMail startet neu…",
+  "update.done": "Auf {version} aktualisiert. Wird geladen…",
+  "update.failed": "Das letzte Update hat nicht geklappt: {error}",
+  "update.tooLong": "Das Update dauert lange. Was es getan hat, zeigt der Server: journalctl -u homemail-update",
+  "error.update_running": "Es läuft schon ein Update.",
+  "error.up_to_date": "Das ist schon die neueste Version.",
+  "error.updater_not_installed": "Auf dem Server ist kein Updater eingerichtet; siehe docs/setup.md, \"Updating\"."
 }

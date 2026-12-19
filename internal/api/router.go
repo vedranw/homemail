@@ -19,6 +19,7 @@ import (
 	"github.com/vedranw/homemail/internal/sender"
 	"github.com/vedranw/homemail/internal/store"
 	"github.com/vedranw/homemail/internal/syncer"
+	"github.com/vedranw/homemail/internal/update"
 )
 
 // pingTimeout bounds the database check in /api/health, so a hanging
@@ -131,6 +132,11 @@ type Options struct {
 	// SetupCode lets the first user be created in the browser; "" when
 	// there is a user already (see auth.NewSetupCode).
 	SetupCode string
+	// Releases asks GitHub for the newest release; nil with
+	// UPDATE_CHECK=false. Updater is the folder shared with the machine's
+	// updater (config.Update.Dir).
+	Releases *update.Checker
+	Updater  update.Updater
 }
 
 // handler holds what the route functions share.
@@ -144,6 +150,8 @@ type handler struct {
 	hosts         hosts       // the names the server answers to
 	logins        *loginLimit // counts failed logins
 	setup         *setupState // the setup code, until the first user exists
+	releases      *update.Checker
+	updater       update.Updater
 }
 
 // NewRouter builds the HTTP handler with all API routes.
@@ -158,6 +166,8 @@ func NewRouter(o Options) *gin.Engine {
 		hosts:         newHosts(o.PublicURLs),
 		logins:        newLoginLimit(),
 		setup:         &setupState{code: o.SetupCode},
+		releases:      o.Releases,
+		updater:       o.Updater,
 	}
 	log := o.Log
 
@@ -238,6 +248,10 @@ func NewRouter(o Options) *gin.Engine {
 	admin.POST("", h.createUser)
 	admin.POST("/:id/password", h.resetPassword)
 	admin.DELETE("/:id", h.deleteUser)
+	// So is updating HomeMail.
+	updates := private.Group("/update", h.requireAdmin)
+	updates.GET("", h.getUpdate)
+	updates.POST("", h.startUpdate)
 
 	// Every path that is not an API route is a file of the interface.
 	if o.Web != nil {

@@ -32,8 +32,9 @@ services:
     profiles: ["app"]
     # The image of a release, from GitHub. HOMEMAIL_VERSION picks one, such
     # as 0.4 (its fixes only) or 0.4.1; the default follows every release.
-    # "docker compose pull" gets the newest.
-    image: ghcr.io/vedranw/homemail:${HOMEMAIL_VERSION:-latest}
+    # "docker compose pull" gets the newest. HOMEMAIL_IMAGE names another
+    # registry's, of a fork say.
+    image: ${HOMEMAIL_IMAGE:-ghcr.io/vedranw/homemail}:${HOMEMAIL_VERSION:-latest}
     # Or built here from the source, with --build: then the version the
     # program reports is set like this, or it says "dev":
     #   VERSION=$(git describe --tags) docker compose --profile app up -d --build
@@ -52,6 +53,9 @@ services:
       # (A password with characters such as @ : / must be URL-encoded here.)
       DATABASE_URL: postgres://${POSTGRES_USER:-homemail}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-homemail}?sslmode=disable
       HTTP_ADDR: 0.0.0.0:8080
+      # Where the Update button leaves its request for this machine's
+      # updater (see the volumes below).
+      UPDATE_DIR: /update
     ports:
       # Published on this machine's localhost only, unless HOMEMAIL_BIND
       # names one of its addresses on the home network, such as
@@ -64,6 +68,11 @@ services:
     # kept apart from the database: back up both together.
     volumes:
       - keys:/data
+      # Shared with the updater on this machine, for the Update button of the
+      # web interface; scripts/install-updater.sh sets it up (docs/setup.md,
+      # "Updating"). Without it, the folder stays empty and the button
+      # says how to update by hand.
+      - ./update:/update
     # docker stop sends SIGTERM; the server then finishes requests and stops a
     # running sync. Give it time before Docker kills it.
     stop_grace_period: 20s

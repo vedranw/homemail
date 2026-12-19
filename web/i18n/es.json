@@ -450,5 +450,28 @@
   "bulk.confirmForever": {
     "one": "¿Eliminar {n} mensaje para siempre? No se puede deshacer.",
     "other": "¿Eliminar {n} mensajes para siempre? No se puede deshacer."
-  }
+  },
+  "menu.updates": "Actualizaciones",
+  "update.badge": "Nuevo",
+  "update.current": "Esta versión",
+  "update.latest": "Última versión publicada",
+  "update.check": "Comprobar ahora",
+  "update.checkOff": "Sin comprobar (UPDATE_CHECK=false)",
+  "update.notes": "novedades",
+  "update.checked": "Comprobado {ago}.",
+  "update.checkFailed": "No se pudo preguntar a GitHub por la última versión. Inténtalo más tarde.",
+  "update.newest": "Tienes la última versión.",
+  "update.newer": "Ha salido la {version}. La actualización primero hace una copia de la base de datos y luego reinicia HomeMail, lo que tarda alrededor de un minuto.",
+  "update.byHand": "Ha salido la {version}. Para instalarla, ejecuta esto en la carpeta de HomeMail en el servidor, o configura el botón de actualizar (docs/setup.md, \"Updating\"):",
+  "update.start": "Actualizar a {version}",
+  "update.step.pull": "Descargando la nueva versión…",
+  "update.step.backup": "Haciendo una copia de la base de datos…",
+  "update.step.restart": "Iniciando la nueva versión…",
+  "update.restarting": "HomeMail se está reiniciando…",
+  "update.done": "Actualizado a {version}. Cargando…",
+  "update.failed": "La última actualización no funcionó: {error}",
+  "update.tooLong": "La actualización tarda mucho. Lo que hizo se ve en el servidor: journalctl -u homemail-update",
+  "error.update_running": "Ya hay una actualización en curso.",
+  "error.up_to_date": "Ya es la última versión.",
+  "error.updater_not_installed": "El programa de actualización no está instalado en el servidor; consulta docs/setup.md, \"Updating\"."
 }
