@@ -42,6 +42,7 @@ const (
   search <words and operators, such as from:john is:unread>
   accounts | add-account <address> [options] | remove-account <address>
   read|unread|star|unstar <id>...
+  calendar [--days <number>]
   mailboxes [--account <address>] | move <id> <mailbox> | delete <id>...
   send --to <addresses> --subject <text> [--cc <addresses>] [--body <text>] [--from <address>] [--dry-run]
   reply <id> [--all] [--body <text>] [--dry-run]`
@@ -145,6 +146,8 @@ func parseArgs(args []string) (command, error) {
 			return searchMail(ctx, cfg, q)
 		}
 		return command{run: run, timeout: shortTimeout}, nil
+	case "calendar":
+		return parseCalendar(args[1:])
 	case "accounts":
 		return noArgs(command{run: listAccounts, timeout: shortTimeout})
 	case "users":
@@ -337,8 +340,8 @@ func migrate(ctx context.Context, cfg config.Config) error {
 	return nil
 }
 
-// syncMailbox syncs every account, one after the other: the one in .env
-// first, then those added with add-account.
+// syncMailbox syncs every account, its mail and then its calendars, one
+// after the other: the one in .env first, then those added with add-account.
 func syncMailbox(ctx context.Context, cfg config.Config) error {
 	st, err := openStore(ctx, cfg)
 	if err != nil {
@@ -360,7 +363,8 @@ func syncMailbox(ctx context.Context, cfg config.Config) error {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	var errs []error
 	for _, acct := range list {
-		res, err := runSync(ctx, cfg, acct, st, logger.With("account", acct.ID), dialer(acct.IMAP), nil)
+		log := logger.With("account", acct.ID)
+		res, err := runSync(ctx, cfg, acct, st, log, dialer(acct.IMAP), nil)
 		switch {
 		case errors.Is(err, store.ErrLocked):
 			err = errors.New("another sync of this account is running, perhaps the server's; try again in a moment")
@@ -371,6 +375,15 @@ func syncMailbox(ctx context.Context, cfg config.Config) error {
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("sync %s: %w", acct.Email, err))
+		}
+
+		if cals := newCalendars(acct, st, log); cals != nil {
+			res, err := cals.sync(ctx)
+			if err != nil {
+				errs = append(errs, fmt.Errorf("sync the calendars of %s: %w", acct.Email, err))
+			} else {
+				fmt.Printf("%s: %d calendars, %d events new or changed, %d removed\n", acct.Email, res.Calendars, res.Saved, res.Removed)
+			}
 		}
 	}
 	return errors.Join(errs...)

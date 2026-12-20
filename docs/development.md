@@ -13,6 +13,8 @@ internal/
   mail/           parses raw messages (MIME, encodings, attachments)
   store/          Postgres access and migrations
   syncer/         copies a mailbox into the database
+  caldav/         CalDAV client: lists calendars, what changed in them, events
+  calendar/       reads events (time zones, repeats), copies calendars into the database
   auth/           passwords, session tokens and the setup code for the first user
   accounts/       adds mail accounts: guesses servers, checks the login
   secret/         encrypts the passwords of added accounts

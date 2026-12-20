@@ -30,11 +30,14 @@ import (
 // the IMAP connections that requests borrow. Every account has its own, so
 // a slow server or a long sync of one account never holds up another.
 type accountRun struct {
-	acct    accounts.Account
-	api     *api.Account // what the API works with it through
-	runner  *syncer.Runner
-	counter *stats.Counter
-	older   api.FetchOlder
+	acct   accounts.Account
+	api    *api.Account // what the API works with it through
+	runner *syncer.Runner
+	// calendars syncs the account's calendars after each sync of its mail;
+	// nil if its provider has none we know of.
+	calendars *syncer.Runner
+	counter   *stats.Counter
+	older     api.FetchOlder
 
 	// One connection for changes (mark as read, move, delete): each is one
 	// command on a connection kept open. A second one for attachments left
@@ -84,7 +87,19 @@ func startAccount(ctx context.Context, acct accounts.Account, cfg config.Config,
 	sweep := func(ctx context.Context) int {
 		return sweepBlocked(ctx, st, acct.ID, connectActions(r.actions, st, acct.ID), logger)
 	}
-	r.runner = syncer.NewRunner(ctx, apiSync(cfg, acct, st, broker, notes, pooled(r.syncs), sweep, logger), syncTimeout)
+	mailSync := apiSync(cfg, acct, st, broker, notes, pooled(r.syncs), sweep, logger)
+	if cals := newCalendars(acct, st, logger); cals != nil {
+		r.calendars = syncer.NewRunner(ctx, cals.syncInBackground, calendarTimeout)
+	}
+	r.runner = syncer.NewRunner(ctx, func(ctx context.Context) (syncer.Result, error) {
+		res, err := mailSync(ctx)
+		// The calendars follow on a runner of their own: the mail is done
+		// and says so, and the next sync of it does not wait for them.
+		if r.calendars != nil {
+			r.calendars.Start()
+		}
+		return res, err
+	}, syncTimeout)
 	// Watch INBOX over a connection of its own: the server reports new mail
 	// as it arrives (IMAP IDLE), and a sync fetches it within seconds.
 	go func() {
@@ -153,6 +168,9 @@ func (r *accountRun) stop() {
 		r.cancel()
 		<-r.watchDone // the watcher may still ask for a sync; after this it cannot
 		r.runner.Wait()
+		if r.calendars != nil {
+			r.calendars.Wait() // only a sync of the mail starts one
+		}
 		for name, p := range map[string]*pool.Single[*imap.Client]{
 			"changes": r.actions, "attachments": r.download, "stats": r.stats, "syncs": r.syncs,
 		} {

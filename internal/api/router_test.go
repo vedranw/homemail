@@ -100,6 +100,10 @@ type fakeStore struct {
 
 	blocked   []string // BlockSender: the senders
 	inboxFrom []int64  // InInboxFrom: the same for every account
+
+	calendars   []store.Calendar      // ListCalendars
+	calEvents   []store.CalendarEvent // EventsBetween
+	calAccounts []int64               // the accounts EventsBetween was asked about
 }
 
 func (f *fakeStore) BlockedSenders(context.Context, int64) ([]store.BlockedSender, error) {

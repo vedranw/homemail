@@ -72,6 +72,9 @@ type Store interface {
 	UnblockSender(ctx context.Context, userID, id int64) error
 	InInboxFrom(ctx context.Context, accountID int64, sender string) ([]int64, error)
 
+	ListCalendars(ctx context.Context, accountIDs []int64) ([]store.Calendar, error)
+	EventsBetween(ctx context.Context, accountIDs []int64, from, to time.Time) ([]store.CalendarEvent, error)
+
 	SavePushSubscription(ctx context.Context, sessionHash []byte, sub store.PushSubscription) error
 	DeletePushSubscriptionOf(ctx context.Context, sessionHash []byte) error
 }
@@ -250,6 +253,8 @@ func NewRouter(o Options) *gin.Engine {
 	private.GET("/blocked", h.listBlocked)
 	private.POST("/blocked", h.blockSender)
 	private.DELETE("/blocked/:id", h.unblockSender)
+	private.GET("/calendars", h.listCalendars)
+	private.GET("/calendar/events", h.listEvents)
 	private.GET("/server/mailboxes", h.listServerMailboxes)
 	private.POST("/send", h.send)
 	private.POST("/messages/:id/reply", h.reply)

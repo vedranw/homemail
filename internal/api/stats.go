@@ -47,15 +47,25 @@ func statsPeriod(c *gin.Context) (time.Time, *time.Location, bool) {
 		}
 		days = n
 	}
+	loc, ok := timeZone(c)
+	if !ok {
+		return time.Time{}, nil, false
+	}
+	return stats.PeriodStart(time.Now(), days, loc), loc, true
+}
+
+// timeZone reads ?tz=, the time zone the browser is in (default UTC). For
+// one that does not exist it answers 400 itself and returns false.
+func timeZone(c *gin.Context) (*time.Location, bool) {
 	// "Local" would be the server's own zone, under a name the database
 	// does not know; the browser always sends a real name.
 	tz := c.DefaultQuery("tz", "UTC")
 	loc, err := time.LoadLocation(tz)
 	if err != nil || tz == "" || tz == "Local" {
 		abortWithError(c, http.StatusBadRequest, "unknown time zone")
-		return time.Time{}, nil, false
+		return nil, false
 	}
-	return stats.PeriodStart(time.Now(), days, loc), loc, true
+	return loc, true
 }
 
 // statsAccount returns the account named by ?account=, if it has a

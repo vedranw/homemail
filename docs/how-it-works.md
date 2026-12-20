@@ -83,6 +83,43 @@ Trash: with Gmail, IMAP's usual "mark deleted and expunge" would only remove
 a label and keep the message in All Mail. Deleting for good is allowed only
 in Trash and Spam, as `\Deleted` and `UID EXPUNGE` of that one message.
 
+## Calendars
+
+An account's calendars are copied into Postgres like its mail, and only read
+so far. They come over CalDAV, the protocol Google, iCloud, Fastmail and
+Nextcloud share; for now with Gmail accounts, where the server is known
+(`CalendarServer` in `internal/accounts`).
+
+**The login is the mail's app password.** Google wants OAuth at its present
+CalDAV address, for which everyone who runs HomeMail would have to register a
+project at Google. Its older address, `www.google.com/calendar/dav`, takes
+the app password. Google no longer supports it, so it may stop one day; the
+mail would not notice.
+
+**What a sync does.** After every sync of the mail the account's calendars
+follow, on their own, so the mail does not wait for them, and their failing
+does not count as a failure of the mail. The server gives each calendar a
+tag that changes with every change in it (CTag): the same one as last time
+means there is nothing to do. Otherwise the server is asked what changed
+since the last sync (`sync-collection`, RFC 6578), and the new and changed
+events are downloaded 50 at a time. If it has forgotten when that was, or
+cannot tell, every event's version (ETag) is compared instead. How far a
+sync got is kept only when it is complete, so one that was interrupted is
+repeated, without downloading again what is stored.
+
+**Repeats are counted when asked for.** An event is stored as the server sent
+it (iCalendar), with the first and the last moment it takes; a birthday that
+repeats forever is one row. Which of its days fall into a month is worked out
+for each request, in the reader's time zone: a meeting every Monday at 9:00
+stays at 9:00 when summer time begins, and what was moved, cancelled or left
+out is taken into account. Time zones with names of their own, as Outlook
+writes them, are read from the event itself.
+
+**Events are not trusted.** An invitation puts a stranger's event into your
+calendar. One that cannot be read is skipped and the rest still shown, and the
+work for a repeat rule is bounded, however absurd it is. The login goes to
+the one server only, also when its answers name another.
+
 ## Blocked senders
 
 Each user has a list of senders they blocked (migration 0020): addresses, or

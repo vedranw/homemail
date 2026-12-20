@@ -60,6 +60,10 @@ func TestParseArgs(t *testing.T) {
 		{name: "passwd with an e-mail address", args: []string{"passwd", "jane@example.com"}},
 		{name: "passwd needs a username", args: []string{"passwd"}, wantErr: "exactly one username"},
 		{name: "passwd rejects spaces", args: []string{"passwd", "jane smith"}, wantErr: "not a valid username"},
+		{name: "calendar", args: []string{"calendar"}},
+		{name: "calendar with days", args: []string{"calendar", "--days", "30"}},
+		{name: "calendar for no days", args: []string{"calendar", "--days", "0"}, wantErr: "--days must be from 1"},
+		{name: "calendar rejects arguments", args: []string{"calendar", "tomorrow"}, wantErr: "takes no arguments but --days"},
 		{name: "unknown command", args: []string{"frobnicate"}, wantErr: "unknown command"},
 	}
 

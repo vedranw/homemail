@@ -9,7 +9,8 @@ put `docker compose exec homemail /homemail` in front of a command.
 | `list` | Shows the 20 newest messages of INBOX from the local copy |
 | `show <id>` | Shows one message: headers, text and attachment list |
 | `search <words>` | Finds messages of every account in the local copy |
-| `sync` | Downloads new mail of every mailbox, copies flag changes and removes mail that is gone from the server |
+| `sync` | Downloads new mail of every mailbox, copies flag changes and removes mail that is gone from the server; then the same for the [calendars](#calendar) |
+| `calendar` | Shows the events of the next days from the local copy |
 | `read <id>...` | Marks messages as read |
 | `unread <id>...` | Marks messages as not read |
 | `star <id>...` | Stars messages |
@@ -39,6 +40,21 @@ $ homemail list
 The first column is the id. `N` means not read yet and `*` means starred.
 Run `sync` first; `list` and `show` never contact the mail server. `list`
 shows the first account; `--account <address>` shows another.
+
+## calendar
+
+```
+$ homemail calendar --days 14
+2026-12-21  09:00-09:30  Standup  [Jane Doe]
+2026-12-24 to 2026-12-26  Holidays  [Family]
+2026-12-28  all day      Car service  @ Main Street 1  [Jane Doe]
+```
+
+The events of every account from today on, for 7 days or as many as `--days`
+says, in the time zone of the computer. Like `list` it reads the local copy:
+run `sync` first. Calendars come with Gmail accounts, whose app password
+opens them too; see [How it works](how-it-works.md#calendars). They are only
+read so far, never changed.
 
 ## search
 
