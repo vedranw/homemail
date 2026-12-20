@@ -467,8 +467,13 @@
     </form>
   </section>
 </main>
-<!-- A thin line at the bottom: when the mail was last synced. -->
-<footer id="status-bar" data-testid="status-bar" class="status-bar" role="status" aria-live="polite"></footer>
+<!-- A thin line at the bottom: when the mail was last synced, and the date
+     and time at the right. The clock is outside the status, which screen
+     readers read out at every change. -->
+<footer class="bottom-bar">
+  <div id="status-bar" data-testid="status-bar" class="status-bar" role="status" aria-live="polite"></div>
+  <span id="clock" data-testid="clock" class="clock"></span>
+</footer>
 <!-- The wizard that adds an account, step by step: the address, then the
      password with what this provider needs for it, then a login at both
      servers, then the first sync. A modal dialog: the page behind it waits,

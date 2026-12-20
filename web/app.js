@@ -2796,6 +2796,36 @@ setInterval(() => {
   }
 }, 30_000);
 
+// --- The clock at the bottom right -------------------------------------------
+//
+// The date and time, "20.12.2026 15:41": day first and 24 hours in every
+// language, so it does not follow dateLocale as the other dates do.
+const longDateFormat = new Intl.DateTimeFormat(dateLocale(), { dateStyle: "full" });
+let clockTimer;
+
+function drawClock() {
+  const now = new Date();
+  const two = (n) => String(n).padStart(2, "0");
+  const date = `${two(now.getDate())}.${two(now.getMonth() + 1)}.${now.getFullYear()}`;
+  const time = `${two(now.getHours())}:${two(now.getMinutes())}`;
+  $("clock").textContent = `${date}\u2002${time}`; // an en space, a bit wider than a usual one
+  $("clock").title = longDateFormat.format(now); // with the day of the week
+
+  // Again when the minute turns, not every 60 seconds from now: that could
+  // be up to a minute late.
+  clearTimeout(clockTimer);
+  clockTimer = setTimeout(drawClock, 60_000 - (now.getTime() % 60_000));
+}
+
+drawClock();
+// Timers stand still while a computer sleeps, and the browser holds them
+// back in a hidden tab: right again as soon as the page is seen.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    drawClock();
+  }
+});
+
 // waitForSync waits until syncEvents reaches target: the server's "sync"
 // event says a sync is done, and waiting for it costs no requests. It
 // returns what the syncs since event number from brought: how many new

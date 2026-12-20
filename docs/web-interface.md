@@ -201,7 +201,8 @@ says which version of the program runs.
 A thin line at the bottom says when the mail was last synced ("Synced 3 min
 ago", the exact time on hover), with a tick; a spinning arrow while a sync
 runs, and a warning when the last one failed. With several accounts it shows
-the oldest of their last syncs.
+the oldest of their last syncs. At its right are the date and time, day first
+and in 24 hours in every language (`20.12.2026 15:41`).
 
 Accounts lists the accounts; Remove deletes an added account's mail stored
 here, never anything on the mail server. With more than one account, the
