@@ -14,8 +14,8 @@ const (
 	day  = 24 * hour
 )
 
-// fill adds the accounts, their mailboxes and messages, and the counts of
-// the start page. On a new database the personal inbox is mailbox 1 and
+// fill adds the accounts, their mailboxes and messages, calendars, and the
+// counts of the start page. On a new database the personal inbox is mailbox 1 and
 // Maria's message about Lisbon is message 1, which shoot.mjs opens.
 func (d demo) fill(ctx context.Context) error {
 	personal, err := d.account(ctx, "jane.doe@example.com", "Personal", "imap.example.com")
@@ -117,6 +117,9 @@ Maria`,
 		if b.account == personal {
 			ids[b.role] = id
 		}
+	}
+	if err := d.calendars(ctx, personal); err != nil {
+		return err
 	}
 	return d.counts(ctx, ids["all"], ids["junk"])
 }

@@ -32,6 +32,9 @@ type calendars struct {
 	client  *caldav.Client
 	st      *store.Store
 	log     *slog.Logger
+	// changed, if set, is told of a sync in the background that changed
+	// something.
+	changed func(calendar.Result)
 	// lastErr is what went wrong the last time. A sync runs every few
 	// minutes and after each new mail; the log says it once.
 	lastErr string
@@ -67,6 +70,9 @@ func (c *calendars) syncInBackground(ctx context.Context) (syncer.Result, error)
 	}
 	if res.Saved+res.Removed > 0 {
 		c.log.Info("calendar synced", "calendars", res.Calendars, "saved", res.Saved, "removed", res.Removed)
+		if c.changed != nil {
+			c.changed(res)
+		}
 	}
 	problem := ""
 	if err != nil {

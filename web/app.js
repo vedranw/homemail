@@ -2796,6 +2796,621 @@ setInterval(() => {
   }
 }, 30_000);
 
+// --- The calendar --------------------------------------------------------------
+//
+// A panel that slides in from the right, beside the mail (over it on a
+// phone), opened by the button next to New message and by the clock. At its
+// top the days of a month to choose from; below them what takes place: on
+// the chosen day, or in the 7 or 30 days from it on. Year shows the
+// twelve months at once, and then one month or one day of it. The server
+// has the events, copied from the account's own calendar, one entry for
+// every repeat.
+
+const cal = {
+  open: false,
+  view: "days7", // what the list shows: "day", "days7", "days30" or "year"
+  day: startOfDay(new Date()), // the chosen day; its month or year is the one shown
+  month: null, // in a year: the one month shown, 0 to 11, or null for them all
+  onlyDay: false, // in a month of a year: only the chosen day
+  from: null, // the events loaded are of the days from here...
+  to: null, // ...up to here, not included
+  calendars: [], // as /api/calendars lists them
+  events: [], // as readEvent makes them
+  byDay: new Map(), // day key -> its events, without those of hidden calendars
+  hidden: new Set(readSetting("hiddenCalendars", [])), // ids of calendars
+  gen: 0, // counts showCalendar calls; an answer to an older one is dropped
+  drawnOn: "", // the day it was when the panel was drawn, for the mark on today
+};
+
+const calMonthFormat = new Intl.DateTimeFormat(dateLocale(), { month: "long", year: "numeric" });
+const calMonthName = new Intl.DateTimeFormat(dateLocale(), { month: "long" });
+const calMonthShort = new Intl.DateTimeFormat(dateLocale(), { month: "short" });
+const calWeekday = new Intl.DateTimeFormat(dateLocale(), { weekday: "short" });
+const calWeekdayNarrow = new Intl.DateTimeFormat(dateLocale(), { weekday: "narrow" });
+const calDayFormat = new Intl.DateTimeFormat(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
+const calFullFormat = new Intl.DateTimeFormat(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const calRangeFormat = new Intl.DateTimeFormat(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
+
+// Where the panel covers the mail; app.css has the same width.
+const phone = matchMedia("(max-width: 800px)");
+
+// readSetting returns what saveSetting kept in this browser, or otherwise.
+function readSetting(name, otherwise) {
+  try {
+    const value = JSON.parse(localStorage.getItem(name));
+    return typeof value === typeof otherwise && Array.isArray(value) === Array.isArray(otherwise) ? value : otherwise;
+  } catch {
+    return otherwise; // storage blocked, or not what was written
+  }
+}
+
+function saveSetting(name, value) {
+  try {
+    localStorage.setItem(name, JSON.stringify(value));
+  } catch {
+    // Storage blocked: it lasts until the page is closed.
+  }
+}
+
+// Days are Dates at midnight here, and written "2026-12-24" as keys and for
+// the server. Adding goes through the calendar, not by 24 hours: the day
+// the clocks change has 23 or 25.
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function addDays(day, n) {
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + n);
+}
+
+function twoDigits(n) {
+  return String(n).padStart(2, "0");
+}
+
+function dayKey(day) {
+  return `${day.getFullYear()}-${twoDigits(day.getMonth() + 1)}-${twoDigits(day.getDate())}`;
+}
+
+function dayOfKey(key) {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+// Weeks begin on Monday in every language, like the clock's 24 hours.
+function startOfWeek(day) {
+  return addDays(day, -((day.getDay() + 6) % 7));
+}
+
+// clockTime writes a time as the clock does, "09:30".
+function clockTime(date) {
+  return `${twoDigits(date.getHours())}:${twoDigits(date.getMinutes())}`;
+}
+
+// calendarSpan is the days the list shows: from the first up to the second,
+// which is not included.
+function calendarSpan() {
+  const year = cal.day.getFullYear();
+  if (cal.view === "day" || (cal.view === "year" && cal.month !== null && cal.onlyDay)) {
+    return [cal.day, addDays(cal.day, 1)];
+  }
+  if (cal.view === "days7") {
+    return [cal.day, addDays(cal.day, 7)];
+  }
+  if (cal.view === "days30") {
+    return [cal.day, addDays(cal.day, 30)];
+  }
+  return cal.month === null
+    ? [new Date(year, 0, 1), new Date(year + 1, 0, 1)]
+    : [new Date(year, cal.month, 1), new Date(year, cal.month + 1, 1)];
+}
+
+// calendarNeeds is the days there must be events for: the list's, and those
+// of the six weeks the days to choose from take, or of the whole year.
+function calendarNeeds() {
+  const year = cal.day.getFullYear();
+  const oneMonth = cal.view !== "year";
+  const first = startOfWeek(new Date(year, oneMonth ? cal.day.getMonth() : 0, 1));
+  const last = addDays(startOfWeek(new Date(year, oneMonth ? cal.day.getMonth() : 11, 1)), 42);
+  const [from, to] = calendarSpan();
+  return [from < first ? from : first, to > last ? to : last];
+}
+
+// showCalendar draws the panel as cal says, with events from the server
+// unless it has them: going from month to month inside a year does not ask
+// again. fresh asks in any case.
+async function showCalendar(fresh = false, focus = null) {
+  const gen = ++cal.gen;
+  const [from, to] = calendarNeeds();
+  if (fresh || cal.from === null || from < cal.from || to > cal.to) {
+    $("calendar").classList.add("loading");
+    try {
+      const query = new URLSearchParams({ from: dayKey(from), to: dayKey(to), tz: timeZone });
+      const [list, found] = await Promise.all([api("/api/calendars"), api(`/api/calendar/events?${query}`)]);
+      if (gen !== cal.gen) {
+        return;
+      }
+      Object.assign(cal, { from, to, calendars: list.calendars, events: found.events.map(readEvent) });
+      sortByDay();
+    } finally {
+      if (gen === cal.gen) {
+        $("calendar").classList.remove("loading");
+      }
+    }
+  }
+  $("calendar").classList.remove("loading"); // of a call this one overtook
+  drawCalendar(focus);
+}
+
+// readEvent adds to an event of the API its moments as Dates, and the first
+// and the last day it takes.
+function readEvent(e) {
+  const start = e.all_day ? dayOfKey(e.start) : new Date(e.start);
+  const end = e.all_day ? dayOfKey(e.end) : new Date(e.end);
+  const first = startOfDay(start);
+  // One that ends at midnight does not take the day that begins then.
+  const last = startOfDay(new Date(Math.max(first, end - 1)));
+  return { ...e, key: `${e.event}-${e.start}`, start, end, first, last };
+}
+
+// sortByDay puts the events under each day they take, of those loaded.
+function sortByDay() {
+  cal.byDay = new Map();
+  for (const e of cal.events) {
+    if (cal.hidden.has(e.calendar)) {
+      continue;
+    }
+    for (let day = e.first < cal.from ? cal.from : e.first; day <= e.last && day < cal.to; day = addDays(day, 1)) {
+      const key = dayKey(day);
+      if (!cal.byDay.has(key)) {
+        cal.byDay.set(key, []);
+      }
+      cal.byDay.get(key).push(e);
+    }
+  }
+}
+
+function eventsOn(day) {
+  return cal.byDay.get(dayKey(day)) ?? [];
+}
+
+// eventsIn returns the events of the days from up to to, each once.
+function eventsIn(from, to) {
+  const found = new Set();
+  for (let day = from; day < to; day = addDays(day, 1)) {
+    for (const e of eventsOn(day)) {
+      found.add(e);
+    }
+  }
+  return found;
+}
+
+// calendarColor gives an element the colour of an event's calendar, which
+// app.css uses as --calendar.
+function calendarColor(node, id) {
+  const color = cal.calendars.find((c) => c.id === id)?.color;
+  if (color) {
+    node.style.setProperty("--calendar", color);
+  }
+  return node;
+}
+
+// drawCalendar draws the whole panel anew. What had the focus gets it back,
+// or what focus names (a data-key), and opened events stay open.
+function drawCalendar(focus = null) {
+  const panel = $("calendar");
+  const focused = focus ?? (panel.contains(document.activeElement) ? document.activeElement.dataset.key : null);
+  const opened = new Set([...panel.querySelectorAll("details[open]")].map((d) => d.dataset.event));
+  const year = cal.day.getFullYear();
+  const wholeYear = cal.view === "year" && cal.month === null;
+  cal.drawnOn = dayKey(new Date());
+
+  $("calendar-view").querySelector(`input[value="${cal.view}"]`).checked = true;
+  $("calendar-title").textContent = cal.view === "year" ? String(year) : calMonthFormat.format(cal.day);
+
+  $("calendar-months").hidden = cal.view !== "year";
+  $("calendar-months").replaceChildren(
+    ...(cal.view !== "year" ? [] : Array.from({ length: 12 }, (_, month) => {
+      const on = cal.month === month;
+      return el("button", { type: "button", ariaPressed: String(on), "data-key": `month-${month}`, "data-testid": "calendar-month-button", onclick: () => pickMonth(on ? null : month) }, calMonthShort.format(new Date(year, month, 1)));
+    })),
+  );
+
+  panel.classList.toggle("whole-year", wholeYear);
+  $("calendar-grid").className = wholeYear ? "calendar-year" : "";
+  $("calendar-grid").replaceChildren(
+    ...(wholeYear ? Array.from({ length: 12 }, (_, month) => smallMonth(year, month)) : [monthGrid(year, cal.month ?? cal.day.getMonth(), false)]),
+  );
+
+  $("calendar-list").hidden = cal.calendars.length < 2;
+  $("calendar-list").replaceChildren(
+    ...cal.calendars.map((c) => {
+      const account = state.accounts.find((a) => a.id === c.account);
+      return calendarColor(
+        el(
+          "button",
+          { type: "button", title: account?.email ?? "", ariaPressed: String(!cal.hidden.has(c.id)), "data-key": `calendar-${c.id}`, "data-testid": "calendar-toggle", onclick: () => toggleCalendar(c.id) },
+          el("span", { class: "calendar-dot" }),
+          c.name,
+        ),
+        c.id,
+      );
+    }),
+  );
+
+  drawCalendarEvents(opened, wholeYear);
+  if (focused) {
+    panel.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+}
+
+// monthGrid is the days of a month, in weeks. The days of other months that
+// fill its first and last week are paler, or in a small one left out.
+function monthGrid(year, month, small) {
+  const first = new Date(year, month, 1);
+  const start = startOfWeek(first);
+  const daysBefore = (first.getDay() + 6) % 7;
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  // Always six weeks, so that the list below does not jump from month to
+  // month; a small one only those it needs.
+  const cells = small ? daysBefore + daysInMonth : 42;
+  const [from, to] = calendarSpan();
+  const today = dayKey(new Date());
+  // The whole of what the list shows is marked, where that is not all.
+  const marks = cal.view !== "year" || cal.onlyDay;
+
+  const grid = el("div", { class: small ? "calendar-grid small" : "calendar-grid" });
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(start, i);
+    grid.append(el("span", { class: "calendar-weekday", ariaHidden: "true" }, (small ? calWeekdayNarrow : calWeekday).format(day)));
+  }
+  for (let i = 0; i < cells; i++) {
+    const day = addDays(start, i);
+    const key = dayKey(day);
+    const outside = day.getMonth() !== month;
+    if (small && outside) {
+      grid.append(el("span"));
+      continue;
+    }
+    const events = eventsOn(day);
+    const chosen = !small && marks && key === dayKey(cal.day);
+    const classes = ["calendar-day"];
+    for (const [name, on] of Object.entries({
+      outside,
+      weekend: i % 7 > 4,
+      today: key === today,
+      chosen,
+      shown: !small && marks && day >= from && day < to,
+      busy: events.length > 0,
+    })) {
+      if (on) {
+        classes.push(name);
+      }
+    }
+    const button = el(
+      "button",
+      {
+        class: classes.join(" "),
+        type: "button",
+        // The Tab key stops at one day only; the arrows go to the others.
+        tabIndex: !small && key === dayKey(cal.day) ? 0 : -1,
+        ariaLabel: t("calendar.dayLabel", { date: calFullFormat.format(day), n: events.length }),
+        "data-day": key,
+        "data-key": `day-${key}`,
+        "data-testid": "calendar-day",
+      },
+      String(day.getDate()),
+    );
+    if (key === today) {
+      button.ariaCurrent = "date";
+    }
+    if (chosen) {
+      button.ariaPressed = "true";
+    }
+    if (!small) {
+      // A dot for each calendar with something on that day, three at most.
+      const ids = [...new Set(events.map((e) => e.calendar))].slice(0, 3);
+      button.append(el("span", { class: "calendar-dots" }, ...ids.map((id) => calendarColor(el("span", { class: "calendar-dot" }), id))));
+    }
+    grid.append(button);
+  }
+  return grid;
+}
+
+// smallMonth is one of the twelve of a year: its name, how much is in it,
+// and its days.
+function smallMonth(year, month) {
+  const n = eventsIn(new Date(year, month, 1), new Date(year, month + 1, 1)).size;
+  return el(
+    "section",
+    {},
+    el(
+      "button",
+      { class: "calendar-month", type: "button", "data-key": `small-month-${month}`, "data-testid": "calendar-small-month", onclick: () => pickMonth(month) },
+      el("strong", {}, calMonthName.format(new Date(year, month, 1))),
+      n > 0 ? el("span", { class: "muted", ariaLabel: t("calendar.count", { n }) }, String(n)) : "",
+    ),
+    monthGrid(year, month, true),
+  );
+}
+
+// drawCalendarEvents writes what the list shows, day by day. A whole year
+// is too much to read: it says how much there is and asks for a month.
+function drawCalendarEvents(opened, wholeYear) {
+  const [from, to] = calendarSpan();
+  const n = eventsIn(from, to).size;
+  const oneDay = dayKey(addDays(from, 1)) === dayKey(to);
+  let title = oneDay ? calFullFormat.format(from) : calRangeFormat.formatRange(from, addDays(to, -1));
+  if (cal.view === "year" && !oneDay) {
+    title = wholeYear ? t("calendar.wholeYear") : calMonthName.format(from); // the year is above
+  }
+  $("calendar-range").textContent = title;
+  $("calendar-count").textContent = n > 0 ? t("calendar.count", { n }) : "";
+  $("calendar-all").hidden = cal.view !== "year" || wholeYear;
+  setLabel($("calendar-all"), "x", t(cal.onlyDay ? "calendar.wholeMonth" : "calendar.wholeYear"));
+
+  const box = $("calendar-events");
+  if (cal.calendars.length === 0) {
+    box.replaceChildren(el("p", { class: "muted" }, t("calendar.noCalendars")));
+    return;
+  }
+  if (n === 0) {
+    box.replaceChildren(el("p", { class: "muted" }, t("calendar.noEvents")));
+    return;
+  }
+  if (wholeYear) {
+    box.replaceChildren(el("p", { class: "muted" }, t("calendar.pickMonth")));
+    return;
+  }
+  const days = [];
+  for (let day = from; day < to; day = addDays(day, 1)) {
+    const events = eventsOn(day);
+    if (events.length === 0) {
+      continue;
+    }
+    const heading = dayKey(day) === cal.drawnOn ? `${t("calendar.today")} · ${calDayFormat.format(day)}` : calDayFormat.format(day);
+    days.push(
+      el(
+        "section",
+        { "data-testid": "calendar-events-day" },
+        oneDay ? "" : el("h4", {}, heading),
+        ...events.map((e) => eventItem(e, day, opened)),
+      ),
+    );
+  }
+  box.replaceChildren(...days);
+}
+
+// eventItem is an event on one of its days: when, what and where. A click
+// opens the rest of it.
+function eventItem(e, day, opened) {
+  const key = `${e.key}-${dayKey(day)}`; // one that takes several days is there on each
+  const name = cal.calendars.find((c) => c.id === e.calendar)?.name ?? "";
+  const about = plainText(e.description);
+  const item = el(
+    "details",
+    { class: "calendar-event", open: opened.has(key), "data-event": key, "data-testid": "calendar-event" },
+    el(
+      "summary",
+      { "data-key": `event-${key}` },
+      el("span", { class: "calendar-time" }, eventTime(e, day)),
+      el(
+        "span",
+        { class: "calendar-what" },
+        el("strong", {}, e.title || t("calendar.noTitle")),
+        e.repeats ? el("span", { class: "muted", title: t("calendar.repeats") }, icon("sync")) : "",
+        e.tentative ? el("span", { class: "tag" }, t("calendar.tentative")) : "",
+        e.location ? el("span", { class: "calendar-where muted" }, e.location) : "",
+      ),
+    ),
+    el(
+      "div",
+      { class: "calendar-more" },
+      el("p", {}, eventWhen(e)),
+      e.location ? el("p", {}, ...withLinks(e.location)) : "",
+      about ? el("p", { class: "calendar-about" }, ...withLinks(about)) : "",
+      el("p", { class: "muted" }, el("span", { class: "calendar-dot" }), name),
+    ),
+  );
+  return calendarColor(item, e.calendar);
+}
+
+// eventTime is when the event is on that day. Of one over several days the
+// first says when it begins and the last when it ends.
+function eventTime(e, day) {
+  const begins = dayKey(day) === dayKey(e.first);
+  const ends = dayKey(day) === dayKey(e.last);
+  if (e.all_day || (!begins && !ends)) {
+    return t("calendar.allDay");
+  }
+  if (begins && ends) {
+    return e.end > e.start ? `${clockTime(e.start)}–${clockTime(e.end)}` : clockTime(e.start);
+  }
+  return begins ? `${clockTime(e.start)} –` : `– ${clockTime(e.end)}`;
+}
+
+// eventWhen is the same in full: "Thursday, 24 December 2026, 09:00–09:30".
+function eventWhen(e) {
+  const oneDay = dayKey(e.first) === dayKey(e.last);
+  if (e.all_day) {
+    return calFullFormat.formatRange(e.first, e.last);
+  }
+  return oneDay
+    ? `${calFullFormat.format(e.first)}, ${eventTime(e, e.first)}`
+    : `${calFullFormat.format(e.start)}, ${clockTime(e.start)} – ${calFullFormat.format(e.end)}, ${clockTime(e.end)}`;
+}
+
+// plainText makes text of a description that is written in HTML, as Google
+// Calendar does. DOMParser runs nothing and loads nothing, and only the
+// text is taken from it: anyone who sends an invitation can write one.
+function plainText(text) {
+  if (!/<(a|b|i|u|p|br|div|span|ul|ol|li|strong|em|html|table|h[1-6])(\s[^>]*)?\/?>/i.test(text)) {
+    return text.trim();
+  }
+  const html = text.replace(/<br(\s[^>]*)?\/?>|<\/(p|div|li|tr|h[1-6])>/gi, "$&\n");
+  const { body } = new DOMParser().parseFromString(html, "text/html");
+  for (const node of body.querySelectorAll("script, style")) {
+    node.remove();
+  }
+  // Where a link leads is part of the text: "Join the call https://...".
+  for (const a of body.querySelectorAll("a[href]")) {
+    const href = a.getAttribute("href").trim();
+    if (/^https?:/i.test(href) && !a.textContent.includes(href)) {
+      a.append(` ${href}`);
+    }
+  }
+  return body.textContent.replace(/\n{3,}/g, "\n\n").trim();
+}
+
+// withLinks returns the text in pieces, its web addresses as links. The
+// text of a link is the address itself, so it cannot pretend to be another.
+function withLinks(text) {
+  return text
+    .split(/(https?:\/\/[^\s<>"]*[^\s<>"'.,;:!?)\]])/i)
+    .map((piece, i) => (i % 2 === 1 ? el("a", { href: piece, target: "_blank", rel: "noopener noreferrer" }, piece) : piece));
+}
+
+// pickDay chooses a day. In a year that shows this day alone, and the same
+// day again shows its month.
+function pickDay(day) {
+  if (cal.view === "year") {
+    const again = cal.onlyDay && cal.month !== null && dayKey(day) === dayKey(cal.day);
+    cal.onlyDay = !again;
+    cal.month = day.getMonth();
+  }
+  cal.day = day;
+  showCalendar(false, `day-${dayKey(day)}`).catch(showError);
+}
+
+// pickMonth shows one month of the year, or with null all of them.
+function pickMonth(month) {
+  const today = startOfDay(new Date());
+  const year = cal.day.getFullYear();
+  cal.month = month;
+  cal.onlyDay = false;
+  if (month !== null) {
+    cal.day = today.getFullYear() === year && today.getMonth() === month ? today : new Date(year, month, 1);
+  }
+  showCalendar(false, month === null ? null : `month-${month}`).catch(showError);
+}
+
+// turnCalendar goes by months, or with a year by years. The day chosen is
+// then the first one, or today in the month that has it.
+function turnCalendar(by) {
+  const today = startOfDay(new Date());
+  const year = cal.day.getFullYear();
+  if (cal.view === "year") {
+    cal.day = new Date(year + by, cal.month ?? 0, 1);
+    cal.onlyDay = false;
+  } else {
+    cal.day = new Date(year, cal.day.getMonth() + by, 1);
+  }
+  if (cal.day.getFullYear() === today.getFullYear() && cal.day.getMonth() === today.getMonth()) {
+    cal.day = today;
+  }
+  showCalendar().catch(showError);
+}
+
+// toggleCalendar hides the events of one calendar, or shows them again.
+// This browser remembers it.
+function toggleCalendar(id) {
+  if (!cal.hidden.delete(id)) {
+    cal.hidden.add(id);
+  }
+  saveSetting("hiddenCalendars", [...cal.hidden]);
+  sortByDay();
+  drawCalendar();
+}
+
+// setCalendar opens or closes the panel.
+function setCalendar(open) {
+  cal.open = open;
+  $("calendar").classList.toggle("open", open);
+  $("calendar-button").ariaExpanded = String(open);
+  if (open) {
+    showCalendar(true).catch(showError);
+  }
+}
+
+// openCalendar opens it with the next seven days, whatever it showed last.
+//
+// On a phone the panel is like a page of its own, so the phone's Back must
+// close it: it gets an entry in the browser's history, at the same address.
+function openCalendar() {
+  Object.assign(cal, { view: "days7", day: startOfDay(new Date()), month: null, onlyDay: false });
+  if (phone.matches && !history.state?.calendar) {
+    history.pushState({ calendar: true }, "");
+  }
+  setCalendar(true);
+}
+
+function closeCalendar() {
+  if (phone.matches && history.state?.calendar) {
+    history.back(); // the popstate below closes it
+  } else {
+    setCalendar(false);
+  }
+  $("calendar-button").focus();
+}
+
+// Going back, or on to another address such as New message.
+window.addEventListener("popstate", (event) => {
+  const open = Boolean(event.state?.calendar);
+  if (phone.matches && open !== cal.open && !state.signedOut) {
+    setCalendar(open);
+  }
+});
+
+$("calendar-button").addEventListener("click", () => (cal.open ? closeCalendar() : openCalendar()));
+$("calendar-close").addEventListener("click", closeCalendar);
+$("calendar-previous").addEventListener("click", () => turnCalendar(-1));
+$("calendar-next").addEventListener("click", () => turnCalendar(1));
+for (const [id, key] of [["calendar-previous", "calendar.previous"], ["calendar-next", "calendar.next"]]) {
+  document.getElementById(id).title = t(key);
+  document.getElementById(id).ariaLabel = t(key);
+}
+$("calendar-today").addEventListener("click", () => {
+  cal.day = startOfDay(new Date());
+  if (cal.view === "year") {
+    cal.month = cal.day.getMonth();
+    cal.onlyDay = true;
+  }
+  showCalendar().catch(showError);
+});
+$("calendar-all").addEventListener("click", () => {
+  if (cal.onlyDay) {
+    cal.onlyDay = false;
+    showCalendar().catch(showError);
+  } else {
+    pickMonth(null);
+  }
+});
+$("calendar-view").addEventListener("change", (event) => {
+  cal.view = event.target.value;
+  cal.month = null;
+  cal.onlyDay = false;
+  showCalendar().catch(showError);
+});
+$("calendar-grid").addEventListener("click", (event) => {
+  const key = event.target.closest("[data-day]")?.dataset.day;
+  if (key) {
+    pickDay(dayOfKey(key));
+  }
+});
+$("calendar-grid").addEventListener("keydown", (event) => {
+  const by = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+  const key = event.target.dataset.day;
+  if (by && key) {
+    event.preventDefault(); // no scrolling
+    pickDay(addDays(dayOfKey(key), by));
+  }
+});
+$("calendar").addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    event.stopPropagation(); // not for the ticked messages
+    closeCalendar();
+  }
+});
+
 // --- The clock at the bottom right -------------------------------------------
 //
 // The date and time, "20.12.2026 15:41": day first and 24 hours in every
@@ -2805,11 +3420,12 @@ let clockTimer;
 
 function drawClock() {
   const now = new Date();
-  const two = (n) => String(n).padStart(2, "0");
-  const date = `${two(now.getDate())}.${two(now.getMonth() + 1)}.${now.getFullYear()}`;
-  const time = `${two(now.getHours())}:${two(now.getMinutes())}`;
-  $("clock").textContent = `${date}\u2002${time}`; // an en space, a bit wider than a usual one
-  $("clock").title = longDateFormat.format(now); // with the day of the week
+  const date = `${twoDigits(now.getDate())}.${twoDigits(now.getMonth() + 1)}.${now.getFullYear()}`;
+  $("clock").textContent = `${date}\u2002${clockTime(now)}`; // an en space, a bit wider than a usual one
+  $("clock").title = `${longDateFormat.format(now)} · ${t("calendar.title")}`; // with the day of the week
+  if (cal.open && cal.drawnOn !== dayKey(now)) {
+    drawCalendar(); // past midnight: another day is today
+  }
 
   // Again when the minute turns, not every 60 seconds from now: that could
   // be up to a minute late.
@@ -2818,6 +3434,7 @@ function drawClock() {
 }
 
 drawClock();
+$("clock").addEventListener("click", () => (cal.open ? closeCalendar() : openCalendar()));
 // Timers stand still while a computer sleeps, and the browser holds them
 // back in a hidden tab: right again as soon as the page is seen.
 document.addEventListener("visibilitychange", () => {
@@ -2981,6 +3598,12 @@ function listen() {
       reloadList().catch(showError);
     } else {
       refreshCounts().catch(showError);
+    }
+  });
+  // "calendar": events in an account's calendars changed.
+  source.addEventListener("calendar", () => {
+    if (cal.open) {
+      showCalendar(true).catch(showError);
     }
   });
   // "sync": a whole sync finished.
@@ -3542,6 +4165,9 @@ async function reloadAccounts() {
   await loadMailboxes();
   if (state.page === "accounts") {
     drawAccounts();
+  }
+  if (cal.open) {
+    showCalendar(true).catch(showError); // calendars come and go with accounts
   }
 }
 
@@ -4198,6 +4824,12 @@ function showLogin() {
     dialog.close();
   }
   $("blocked-list").replaceChildren();
+  setCalendar(false);
+  cal.gen += 1; // events still on their way are not for the next user
+  Object.assign(cal, { from: null, to: null, calendars: [], events: [], byDay: new Map(), day: startOfDay(new Date()), month: null, onlyDay: false });
+  for (const id of ["title", "months", "grid", "list", "range", "count", "events"]) {
+    document.getElementById(`calendar-${id}`).replaceChildren();
+  }
   state.mailbox = null;
   state.listed = null;
   $("compose").reset();

@@ -526,5 +526,34 @@
   "block.hint": "Leurs nouveaux e-mails vont dans les spams, dans tous vos comptes. Ce qui est déjà dans les spams y reste quand vous les débloquez.",
   "block.none": "Vous n'avez bloqué personne.",
   "block.addLabel": "Adresse ou domaine",
-  "block.since": "depuis le {date}"
+  "block.since": "depuis le {date}",
+  "calendar.title": "Calendrier",
+  "calendar.close": "Fermer le calendrier",
+  "calendar.view": "Afficher",
+  "calendar.day": "Jour",
+  "calendar.week": "7 jours",
+  "calendar.days": "30 jours",
+  "calendar.year": "Année",
+  "calendar.month": "Mois",
+  "calendar.today": "Aujourd'hui",
+  "calendar.previous": "Précédent",
+  "calendar.next": "Suivant",
+  "calendar.calendars": "Calendriers",
+  "calendar.wholeYear": "Toute l'année",
+  "calendar.wholeMonth": "Tout le mois",
+  "calendar.allDay": "Journée",
+  "calendar.count": {
+    "one": "{n} événement",
+    "other": "{n} événements"
+  },
+  "calendar.dayLabel": {
+    "one": "{date} : {n} événement",
+    "other": "{date} : {n} événements"
+  },
+  "calendar.noEvents": "Aucun événement.",
+  "calendar.pickMonth": "Choisissez un mois ou un jour pour voir ses événements.",
+  "calendar.noCalendars": "Aucun calendrier pour l'instant. Ils viennent avec les comptes Gmail, après leur première synchronisation.",
+  "calendar.noTitle": "(sans titre)",
+  "calendar.repeats": "Se répète",
+  "calendar.tentative": "Non confirmé"
 }

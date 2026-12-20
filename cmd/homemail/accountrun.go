@@ -12,6 +12,7 @@ import (
 	"github.com/vedranw/homemail/internal/accounts"
 	"github.com/vedranw/homemail/internal/actions"
 	"github.com/vedranw/homemail/internal/api"
+	"github.com/vedranw/homemail/internal/calendar"
 	"github.com/vedranw/homemail/internal/config"
 	"github.com/vedranw/homemail/internal/events"
 	"github.com/vedranw/homemail/internal/imap"
@@ -89,6 +90,11 @@ func startAccount(ctx context.Context, acct accounts.Account, cfg config.Config,
 	}
 	mailSync := apiSync(cfg, acct, st, broker, notes, pooled(r.syncs), sweep, logger)
 	if cals := newCalendars(acct, st, logger); cals != nil {
+		cals.changed = func(res calendar.Result) {
+			broker.Publish(events.Event{Name: "calendar", Data: events.CalendarSynced{
+				Account: acct.ID, Saved: res.Saved, Removed: res.Removed,
+			}})
+		}
 		r.calendars = syncer.NewRunner(ctx, cals.syncInBackground, calendarTimeout)
 	}
 	r.runner = syncer.NewRunner(ctx, func(ctx context.Context) (syncer.Result, error) {

@@ -117,8 +117,10 @@ writes them, are read from the event itself.
 
 **Events are not trusted.** An invitation puts a stranger's event into your
 calendar. One that cannot be read is skipped and the rest still shown, and the
-work for a repeat rule is bounded, however absurd it is. The login goes to
-the one server only, also when its answers name another.
+work for a repeat rule is bounded, however absurd it is. The web interface
+shows a description as text, also one written in HTML, and each link by the
+address it leads to. The login goes to the one server only, also when its
+answers name another.
 
 ## Blocked senders
 

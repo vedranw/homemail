@@ -153,8 +153,8 @@ this way and that one in `index.html` is on one element only. The database
 ## Pictures in the README
 
 The pictures in `docs/images` show made-up mail. `tools/demo` fills a new
-database with it: two accounts, a few dozen messages and a month of counts
-for the start page. It refuses a database whose name does not end in
+database with it: two accounts, a few dozen messages, three calendars and a
+month of counts for the start page. It refuses a database whose name does not end in
 `_demo`, or one that has a user or an account already.
 
 ```
@@ -181,8 +181,9 @@ or newer and Chrome or Chromium, and writes them into `docs/images`.
 CHROME=/path/to/chrome node tools/demo/shoot.mjs
 ```
 
-To change the mail, edit `tools/demo/mail.go`; to fill the database again,
-drop it and create it anew.
+To change the mail, edit `tools/demo/mail.go`, for the events
+`tools/demo/calendar.go`; to fill the database again, drop it and create it
+anew.
 
 ## Releases
 

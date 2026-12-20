@@ -87,6 +87,18 @@ func TestEventStream(t *testing.T) {
 	}
 }
 
+// Every kind of event about an account goes to its owner only. A kind that
+// eventAccount does not know would go to everybody.
+func TestEventsAreAboutAnAccount(t *testing.T) {
+	for _, data := range []any{
+		events.SyncDone{Account: 4}, events.MailboxSynced{Account: 4}, events.CalendarSynced{Account: 4},
+	} {
+		if id, about := eventAccount(events.Event{Data: data}); !about || id != 4 {
+			t.Errorf("eventAccount(%T) = %d, %v; want 4, true", data, id, about)
+		}
+	}
+}
+
 func TestEventStreamEndsWhenTheServerStops(t *testing.T) {
 	b := &events.Broker{}
 	_, lines := openStream(t, b)

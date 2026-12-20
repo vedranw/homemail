@@ -104,7 +104,7 @@ code `password_change_required` from every route but `GET /api/me` and
 | `POST /api/messages/:id/receipt` | Answers a sender's request for a read receipt: `{"send": true}` sends it, `{"send": false}` declines; answers `{"sent": true}` or `false`. Either way it is not asked again; 409 with `no_receipt_request` or `receipt_answered`, 502 if the mail server did not take it (then it may be tried again) |
 | `POST /api/sync` | Starts a sync of the account in the background; answers 202 at once, or 409 if one is already running |
 | `GET /api/sync` | Whether a sync is running, and when the last one finished, what it changed (`last`) and whether it failed (`error`) |
-| `GET /api/events` | A stream of Server-Sent Events: after every sync an `event: sync` with `{"account", "new", "updated", "removed", "failed"}` |
+| `GET /api/events` | A stream of Server-Sent Events: after every sync an `event: sync` with `{"account", "new", "updated", "removed", "failed"}`, and an `event: calendar` with `{"account", "saved", "removed"}` when events in the account's calendars changed |
 | `GET /api/push/key` | `{"key": "..."}`: the server's public key, which a browser subscribes to notifications with (`applicationServerKey`, base64url) |
 | `PUT /api/push/subscription` | This browser wants notifications of new mail: the body is what `PushSubscription.toJSON()` gives (`endpoint`, `keys.p256dh`, `keys.auth`). It replaces what this login had and lasts as long as the login. With `"test": true` a notification goes out at once; if the push service refuses it, 502 with its reason, and nothing is kept. The endpoint must be `https` |
 | `DELETE /api/push/subscription` | No more notifications for this browser |

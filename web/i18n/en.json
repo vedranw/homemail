@@ -517,5 +517,34 @@
   "block.hint": "Their new mail goes to Spam, in all your accounts. What is in Spam already stays there when you unblock them.",
   "block.none": "You have not blocked anyone.",
   "block.addLabel": "Address or domain",
-  "block.since": "since {date}"
+  "block.since": "since {date}",
+  "calendar.title": "Calendar",
+  "calendar.close": "Close the calendar",
+  "calendar.view": "Show",
+  "calendar.day": "Day",
+  "calendar.week": "7 days",
+  "calendar.days": "30 days",
+  "calendar.year": "Year",
+  "calendar.month": "Month",
+  "calendar.today": "Today",
+  "calendar.previous": "Previous",
+  "calendar.next": "Next",
+  "calendar.calendars": "Calendars",
+  "calendar.wholeYear": "Whole year",
+  "calendar.wholeMonth": "Whole month",
+  "calendar.allDay": "All day",
+  "calendar.count": {
+    "one": "{n} event",
+    "other": "{n} events"
+  },
+  "calendar.dayLabel": {
+    "one": "{date}: {n} event",
+    "other": "{date}: {n} events"
+  },
+  "calendar.noEvents": "No events.",
+  "calendar.pickMonth": "Choose a month or a day to see its events.",
+  "calendar.noCalendars": "No calendars yet. They come with Gmail accounts, after their first sync.",
+  "calendar.noTitle": "(no title)",
+  "calendar.repeats": "Repeats",
+  "calendar.tentative": "Not confirmed"
 }

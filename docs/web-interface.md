@@ -157,6 +157,37 @@ Ctrl+Enter sends, and a message at the bottom right says whom it went to.
   first. When one comes back, the message shows ✓✓ in the list and who read
   it when under Read in its headers.
 
+## The calendar
+
+Calendar, next to New message, opens a panel that slides in from the right.
+The mail moves over for it, so you can read a message with the calendar
+beside it; in a narrow window the panel lies over the mail, and on a phone it
+covers it, where Back closes it. A click on the clock at the bottom right
+opens it too, and ×, Escape or the same button closes it.
+
+It shows the calendars of your Gmail accounts; other providers' do not come
+yet. At the top are the days of a month, with a dot in the calendar's colour
+for each one that has something on that day. Choose a day there with a click
+or the arrow keys, and how much the list below shows:
+
+- **Day**: that day;
+- **7 days**: that day and the 6 after it; the calendar always opens with
+  this, from today on;
+- **30 days**: that day and the 29 after it;
+- **Year**: the twelve months at once, the days with events shaded, and how
+  many each month has. Choose a month, and then a day of it, to see only
+  their events; Whole month and Whole year lead back.
+
+A click on an event shows the rest: the place, the description with its links,
+and which calendar it is in. ↻ marks one that repeats. With more than one
+calendar, their names are under the days, and a click hides or shows one;
+this browser remembers which are hidden.
+
+The calendar is copied after every sync of the mail, so what you change in
+Google Calendar shows here within minutes, also while the panel is open.
+Events can only be read so far: make and change them in Google Calendar. How
+it works is in [How it works](how-it-works.md#calendars).
+
 ## The start page
 
 Mail, top left, leads to a start page (`#/home`). At its top, Open inbox

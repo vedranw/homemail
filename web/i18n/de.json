@@ -517,5 +517,34 @@
   "block.hint": "Neue E-Mails dieser Absender kommen in den Spam, in allen Ihren Konten. Was schon im Spam ist, bleibt dort, wenn Sie sie freigeben.",
   "block.none": "Sie haben niemanden blockiert.",
   "block.addLabel": "Adresse oder Domain",
-  "block.since": "seit {date}"
+  "block.since": "seit {date}",
+  "calendar.title": "Kalender",
+  "calendar.close": "Kalender schließen",
+  "calendar.view": "Anzeigen",
+  "calendar.day": "Tag",
+  "calendar.week": "7 Tage",
+  "calendar.days": "30 Tage",
+  "calendar.year": "Jahr",
+  "calendar.month": "Monat",
+  "calendar.today": "Heute",
+  "calendar.previous": "Zurück",
+  "calendar.next": "Weiter",
+  "calendar.calendars": "Kalender",
+  "calendar.wholeYear": "Ganzes Jahr",
+  "calendar.wholeMonth": "Ganzer Monat",
+  "calendar.allDay": "Ganztägig",
+  "calendar.count": {
+    "one": "{n} Termin",
+    "other": "{n} Termine"
+  },
+  "calendar.dayLabel": {
+    "one": "{date}: {n} Termin",
+    "other": "{date}: {n} Termine"
+  },
+  "calendar.noEvents": "Keine Termine.",
+  "calendar.pickMonth": "Wählen Sie einen Monat oder einen Tag, um die Termine zu sehen.",
+  "calendar.noCalendars": "Noch keine Kalender. Sie kommen mit Gmail-Konten, nach deren erster Synchronisierung.",
+  "calendar.noTitle": "(ohne Titel)",
+  "calendar.repeats": "Wiederholt sich",
+  "calendar.tentative": "Nicht bestätigt"
 }

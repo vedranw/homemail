@@ -811,10 +811,20 @@ a.button {
   margin: 0;
 }
 
+/* The mail, and the calendar beside it. */
+.workspace {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden; /* the calendar waits outside the right edge */
+}
+
 /* Three columns: the mailboxes, the list and the open message, each on its
    own surface. */
 main {
   flex: 1;
+  min-width: 0;
   min-height: 0;
   display: grid;
   grid-template-columns: 15rem minmax(18rem, 26rem) 1fr; /* 15rem: "Boîte de réception" and most addresses fit */
@@ -2317,8 +2327,16 @@ button.news-unsub {
 .clock {
   grid-column: 3;
   justify-self: end;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.clock:hover {
+  color: var(--fg);
 }
 
 .status-bar.ok > .icon {
@@ -2346,6 +2364,471 @@ button.news-unsub {
   .sync-button.running .icon {
     animation: none;
   }
+}
+
+/* --- The calendar ---------------------------------------------------------- */
+
+/* A panel at the right edge. It slides in over the mail; where the window
+   is wide enough it takes its place beside it instead (see below). */
+.calendar {
+  --calendar-width: 24rem;
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: 10;
+  width: min(var(--calendar-width), 100%);
+  border-left: 1px solid var(--line);
+  background: var(--list);
+  transform: translateX(100%);
+  visibility: hidden; /* closed, so the Tab key passes it by too */
+  transition: transform 0.22s ease, width 0.22s ease, visibility 0s 0.22s;
+}
+
+.calendar.open {
+  transform: none;
+  visibility: visible;
+  box-shadow: -8px 0 24px rgb(0 0 0 / 0.18);
+  transition: transform 0.22s ease, width 0.22s ease;
+}
+
+.calendar-inner {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0.8rem 1rem 1.5rem;
+  overflow-y: auto;
+}
+
+.calendar-inner > * {
+  flex: none;
+}
+
+/* Twelve months are long: what the list would say comes before them. */
+.whole-year #calendar-grid {
+  order: 1;
+}
+
+@media (min-width: 1200px) {
+  .calendar {
+    position: static;
+    flex: none;
+    width: 0;
+    overflow: hidden;
+    border-left-width: 0;
+    transform: none;
+  }
+
+  .calendar.open {
+    width: var(--calendar-width);
+    border-left-width: 1px;
+    box-shadow: none;
+  }
+
+  /* As wide as when open from the start, so nothing in it is squeezed on
+     the way. */
+  .calendar-inner {
+    width: var(--calendar-width);
+  }
+
+  /* The list of messages gives way first, so the open message stays wide
+     enough to read. */
+  main {
+    grid-template-columns: 15rem clamp(18rem, calc(100% - 49rem), 26rem) 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar,
+  .calendar.open {
+    transition: none;
+  }
+}
+
+.calendar-button[aria-expanded="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--open);
+}
+
+/* Where the header is short of room, the button is the icon alone. */
+@media (max-width: 1100px) {
+  .calendar-button > span {
+    display: none;
+  }
+
+  .calendar-button > .icon {
+    margin: 0;
+  }
+}
+
+.calendar-head,
+.calendar-nav,
+.calendar-range {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.calendar-head h2,
+.calendar-nav h3,
+.calendar-range h3 {
+  margin: 0;
+}
+
+.calendar-head h2 {
+  flex: 1;
+  font-size: 1.2rem;
+}
+
+/* An icon alone: the arrows and the ×. */
+.calendar-plain {
+  display: inline-flex;
+  padding: 0.35rem;
+  border-color: transparent;
+  background: none;
+  color: var(--muted);
+}
+
+.calendar-plain:hover {
+  color: var(--accent);
+}
+
+.calendar-plain > .icon {
+  margin: 0;
+}
+
+.calendar-view {
+  margin: 0.6rem 0 0.8rem;
+}
+
+.calendar .calendar-view label {
+  flex: 1;
+  padding-inline: 0.3rem;
+}
+
+.calendar-nav h3 {
+  flex: 1;
+  font-size: 1rem;
+  text-align: center;
+}
+
+/* Some languages write months and days in lower case. */
+.calendar-nav h3::first-letter,
+.calendar-range h3::first-letter,
+.calendar-month strong::first-letter,
+#calendar-events h4::first-letter {
+  text-transform: uppercase;
+}
+
+#calendar-today,
+#calendar-all {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* The months of a year, to pick one. */
+.calendar-months {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.25rem;
+  margin-top: 0.6rem;
+}
+
+.calendar-months button {
+  padding: 0.2rem 0;
+  font-size: 0.8rem;
+}
+
+.calendar-months button[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--open);
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  row-gap: 2px;
+  margin-top: 0.5rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-weekday {
+  padding: 0.2rem 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.calendar-day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  height: 2.35rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: none;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.calendar-day:hover {
+  border-color: var(--accent);
+}
+
+.calendar-day.weekend {
+  color: var(--muted);
+}
+
+.calendar-day.outside {
+  opacity: 0.45;
+}
+
+/* What the list shows: a band through the days. */
+.calendar-day.shown {
+  background: var(--open);
+  opacity: 1;
+}
+
+.calendar-day.today {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.calendar-day.chosen {
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+/* The colour of a calendar (--calendar, set by app.js). */
+.calendar-dot {
+  display: inline-block;
+  flex: none;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--calendar, var(--muted));
+}
+
+.calendar-dots {
+  display: flex;
+  gap: 2px;
+  height: 5px;
+}
+
+.calendar-dots .calendar-dot {
+  width: 5px;
+  height: 5px;
+}
+
+/* On the accent colour the calendars' own would not show. */
+.calendar-day.chosen .calendar-dot {
+  background: var(--on-accent);
+}
+
+/* A year: its twelve months, two beside each other. */
+.calendar-year {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem 1.25rem;
+  margin-top: 0.9rem;
+}
+
+.calendar-month {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+  padding: 0.1rem 0.3rem;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+
+.calendar-month strong {
+  display: inline-block; /* ::first-letter needs a box */
+}
+
+.calendar-month:hover {
+  color: var(--accent);
+}
+
+.calendar-month .muted {
+  font-size: 0.8rem;
+}
+
+.calendar-grid.small {
+  row-gap: 1px;
+  margin-top: 0.1rem;
+}
+
+.small .calendar-weekday {
+  padding: 0;
+  font-size: 0.65rem;
+}
+
+.small .calendar-day {
+  height: 1.35rem;
+  border-radius: 4px;
+  font-size: 0.72rem;
+}
+
+.small .calendar-day.busy {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--fg);
+}
+
+.small .calendar-day.today {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--accent);
+}
+
+/* The calendars; one switched off is struck through. */
+.calendar-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.8rem;
+}
+
+.calendar-list button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  padding: 0.1rem 0.6rem;
+  overflow-wrap: anywhere;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.calendar-list button[aria-pressed="false"] {
+  background: none;
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.calendar-list button[aria-pressed="false"] .calendar-dot {
+  opacity: 0.35;
+}
+
+/* The list: which days it is of, then each day with its events. */
+.calendar-range {
+  flex-wrap: wrap;
+  gap: 0.2rem 0.6rem;
+  margin-top: 1rem;
+  padding-top: 0.8rem;
+  border-top: 1px solid var(--line);
+}
+
+.calendar-range h3 {
+  font-size: 1rem;
+}
+
+.calendar-range .muted {
+  font-size: 0.85rem;
+}
+
+#calendar-all {
+  margin-left: auto;
+}
+
+#calendar-events,
+.calendar-range {
+  transition: opacity 0.15s;
+}
+
+.calendar.loading #calendar-events,
+.calendar.loading .calendar-range {
+  opacity: 0.5;
+}
+
+#calendar-events h4 {
+  margin: 1rem 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+#calendar-events > section:first-child {
+  margin-top: 0.6rem;
+}
+
+.calendar-event {
+  margin-bottom: 0.35rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--calendar, var(--muted));
+  border-radius: 6px;
+  background: var(--card);
+}
+
+.calendar-event summary {
+  display: grid;
+  grid-template-columns: 5.8rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: baseline;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.calendar-event summary::-webkit-details-marker {
+  display: none;
+}
+
+.calendar-event summary:hover {
+  background: var(--hover);
+}
+
+.calendar-time {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-what {
+  overflow-wrap: anywhere;
+}
+
+.calendar-what strong {
+  margin-right: 0.35rem;
+  font-weight: 600;
+}
+
+.calendar-where {
+  display: block;
+  overflow: hidden;
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-more {
+  padding: 0.1rem 0.6rem 0.6rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.calendar-more p {
+  margin: 0.4rem 0 0;
+}
+
+.calendar-more a {
+  color: var(--accent);
+}
+
+.calendar-more .calendar-dot {
+  margin-right: 0.4rem;
+}
+
+/* As it was written, line by line. */
+.calendar-about {
+  white-space: pre-wrap;
 }
 
 /* Narrow screens (phones): one pane at a time. body.reading is set while a
@@ -2382,6 +2865,12 @@ button.news-unsub {
 
   .brand {
     font-size: 1.25rem;
+  }
+
+  /* The calendar covers the mail. */
+  .calendar {
+    width: 100%;
+    border-left: none;
   }
 
   .new-count {

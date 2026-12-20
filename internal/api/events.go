@@ -76,6 +76,8 @@ func eventAccount(ev events.Event) (int64, bool) {
 		return d.Account, true
 	case events.MailboxSynced:
 		return d.Account, true
+	case events.CalendarSynced:
+		return d.Account, true
 	}
 	return 0, false
 }

@@ -520,5 +520,34 @@
   "block.hint": "Su correo nuevo va a spam, en todas tus cuentas. Lo que ya está en spam se queda allí cuando los desbloqueas.",
   "block.none": "No has bloqueado a nadie.",
   "block.addLabel": "Dirección o dominio",
-  "block.since": "desde el {date}"
+  "block.since": "desde el {date}",
+  "calendar.title": "Calendario",
+  "calendar.close": "Cerrar el calendario",
+  "calendar.view": "Mostrar",
+  "calendar.day": "Día",
+  "calendar.week": "7 días",
+  "calendar.days": "30 días",
+  "calendar.year": "Año",
+  "calendar.month": "Mes",
+  "calendar.today": "Hoy",
+  "calendar.previous": "Anterior",
+  "calendar.next": "Siguiente",
+  "calendar.calendars": "Calendarios",
+  "calendar.wholeYear": "Todo el año",
+  "calendar.wholeMonth": "Todo el mes",
+  "calendar.allDay": "Todo el día",
+  "calendar.count": {
+    "one": "{n} evento",
+    "other": "{n} eventos"
+  },
+  "calendar.dayLabel": {
+    "one": "{date}: {n} evento",
+    "other": "{date}: {n} eventos"
+  },
+  "calendar.noEvents": "No hay eventos.",
+  "calendar.pickMonth": "Elija un mes o un día para ver sus eventos.",
+  "calendar.noCalendars": "Aún no hay calendarios. Llegan con las cuentas de Gmail, tras su primera sincronización.",
+  "calendar.noTitle": "(sin título)",
+  "calendar.repeats": "Se repite",
+  "calendar.tentative": "Sin confirmar"
 }

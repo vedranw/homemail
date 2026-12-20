@@ -552,5 +552,36 @@
   "block.hint": "Njihova nova pošta ide u Spam, na svim vašim računima. Ono što je već u Spamu ondje i ostaje kad ih odblokirate.",
   "block.none": "Nikoga niste blokirali.",
   "block.addLabel": "Adresa ili domena",
-  "block.since": "od {date}"
+  "block.since": "od {date}",
+  "calendar.title": "Kalendar",
+  "calendar.close": "Zatvori kalendar",
+  "calendar.view": "Prikaži",
+  "calendar.day": "Dan",
+  "calendar.week": "7 dana",
+  "calendar.days": "30 dana",
+  "calendar.year": "Godina",
+  "calendar.month": "Mjesec",
+  "calendar.today": "Danas",
+  "calendar.previous": "Prethodno",
+  "calendar.next": "Sljedeće",
+  "calendar.calendars": "Kalendari",
+  "calendar.wholeYear": "Cijela godina",
+  "calendar.wholeMonth": "Cijeli mjesec",
+  "calendar.allDay": "Cijeli dan",
+  "calendar.count": {
+    "one": "{n} događaj",
+    "few": "{n} događaja",
+    "other": "{n} događaja"
+  },
+  "calendar.dayLabel": {
+    "one": "{date}: {n} događaj",
+    "few": "{date}: {n} događaja",
+    "other": "{date}: {n} događaja"
+  },
+  "calendar.noEvents": "Nema događaja.",
+  "calendar.pickMonth": "Odaberite mjesec ili dan da biste vidjeli događaje.",
+  "calendar.noCalendars": "Još nema kalendara. Dolaze s Gmail računima, nakon njihove prve sinkronizacije.",
+  "calendar.noTitle": "(bez naslova)",
+  "calendar.repeats": "Ponavlja se",
+  "calendar.tentative": "Nije potvrđeno"
 }

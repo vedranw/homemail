@@ -1,6 +1,6 @@
 // Command demo fills a database with made-up mail, for the pictures in the
-// README (docs/images): two accounts, a few dozen messages, a month of
-// counts for the start page, and the user jane, with the password
+// README (docs/images): two accounts, a few dozen messages, three
+// calendars, a month of counts for the start page, and the user jane, with the password
 // demo-password, to log in with.
 //
 //	DATABASE_URL=postgres://.../homemail_demo go run ./tools/demo

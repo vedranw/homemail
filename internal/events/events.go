@@ -32,6 +32,14 @@ type MailboxSynced struct {
 	Removed int    `json:"removed"`
 }
 
+// CalendarSynced is the Data of a "calendar" event: a sync changed events in
+// the account's calendars.
+type CalendarSynced struct {
+	Account int64 `json:"account"` // the id of the account the calendars are in
+	Saved   int   `json:"saved"`   // new or changed
+	Removed int   `json:"removed"`
+}
+
 // Changed reports whether the sync changed anything that a list shows.
 func (s SyncDone) Changed() bool {
 	return s.New+s.Updated+s.Removed > 0
