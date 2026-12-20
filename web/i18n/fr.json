@@ -496,5 +496,9 @@
   "error.up_to_date": "C'est déjà la dernière version.",
   "error.updater_not_installed": "Le programme de mise à jour n'est pas installé sur le serveur ; voir docs/setup.md, \"Updating\".",
   "error.unsubscribe_failed": "{name} n'a pas accepté le désabonnement. Essayez par sa page.",
-  "error.no_unsubscribe_link": "Cette newsletter ne dit pas comment se désabonner."
+  "error.no_unsubscribe_link": "Cette newsletter ne dit pas comment se désabonner.",
+  "error.invalid_sender": "Saisissez une adresse e-mail ou un domaine, par exemple example.com.",
+  "error.shared_domain": "Beaucoup de personnes ont une adresse sur ce domaine. Bloquez seulement cette adresse.",
+  "error.own_address": "C'est l'une de vos adresses, ou son domaine.",
+  "error.not_blocked": "Cet expéditeur n'est pas bloqué."
 }

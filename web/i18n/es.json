@@ -490,5 +490,9 @@
   "error.up_to_date": "Ya es la última versión.",
   "error.updater_not_installed": "El programa de actualización no está instalado en el servidor; consulta docs/setup.md, \"Updating\".",
   "error.unsubscribe_failed": "{name} no aceptó la baja. Prueba desde su página.",
-  "error.no_unsubscribe_link": "Este boletín no dice cómo darse de baja."
+  "error.no_unsubscribe_link": "Este boletín no dice cómo darse de baja.",
+  "error.invalid_sender": "Escribe una dirección de correo o un dominio, por ejemplo example.com.",
+  "error.shared_domain": "Muchas personas tienen una dirección en este dominio. Bloquea solo esa dirección.",
+  "error.own_address": "Es una de tus direcciones, o su dominio.",
+  "error.not_blocked": "Este remitente no está bloqueado."
 }

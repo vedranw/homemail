@@ -487,5 +487,9 @@
   "error.up_to_date": "This is the newest version already.",
   "error.updater_not_installed": "The updater is not installed on the server; see docs/setup.md, \"Updating\".",
   "error.unsubscribe_failed": "{name} did not take the unsubscribe. Try its page instead.",
-  "error.no_unsubscribe_link": "This newsletter does not say how to unsubscribe."
+  "error.no_unsubscribe_link": "This newsletter does not say how to unsubscribe.",
+  "error.invalid_sender": "Enter an e-mail address or a domain, such as example.com.",
+  "error.shared_domain": "Many people have an address at this domain. Block the one address instead.",
+  "error.own_address": "This is an address of your own, or its domain.",
+  "error.not_blocked": "This sender is not blocked."
 }

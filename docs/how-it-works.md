@@ -83,6 +83,29 @@ Trash: with Gmail, IMAP's usual "mark deleted and expunge" would only remove
 a label and keep the message in All Mail. Deleting for good is allowed only
 in Trash and Spam, as `\Deleted` and `UID EXPUNGE` of that one message.
 
+## Blocked senders
+
+Each user has a list of senders they blocked (migration 0020): addresses, or
+domains, which stand for every address there and at the domains below. It
+holds for all of their accounts.
+
+After every sync of INBOX, and before anyone is notified of new mail, the
+server looks there for mail from them and moves it to the mailbox the mail
+server marks `\Junk`. Nothing is deleted. What cannot be moved, say because
+the connection broke, stays in INBOX and is tried again after the next sync;
+so it does on a mail server that marks no such mailbox.
+
+A block is about what comes after it. The mail that is there already stays,
+unless you ask for it to be moved as well, and so does old mail that is only
+stored later, with a new account for example. Moving a message of a blocked
+sender back to INBOX does not last: to get their mail again, unblock them.
+
+Domains where anyone can have an address, such as `gmail.com`, cannot be
+blocked whole, and neither can your own addresses. Since the server does the
+moving, another mail program may show the message, and notify you of it, in
+the seconds before. The `sync` command moves nothing; the server does, after
+its next sync.
+
 ## Search
 
 The index is Postgres full-text search (migration 0010): a list of the words

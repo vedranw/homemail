@@ -520,5 +520,9 @@
   "error.up_to_date": "Ovo je već najnovija verzija.",
   "error.updater_not_installed": "Na poslužitelju nije instaliran program za ažuriranje; pogledajte docs/setup.md, \"Updating\".",
   "error.unsubscribe_failed": "{name} nije prihvatio odjavu. Pokušajte preko njegove stranice.",
-  "error.no_unsubscribe_link": "Ovaj bilten ne navodi kako se odjaviti."
+  "error.no_unsubscribe_link": "Ovaj bilten ne navodi kako se odjaviti.",
+  "error.invalid_sender": "Unesite e-mail adresu ili domenu, na primjer example.com.",
+  "error.shared_domain": "Na ovoj domeni adresu ima mnogo ljudi. Blokirajte samo tu jednu adresu.",
+  "error.own_address": "Ovo je vaša adresa ili njezina domena.",
+  "error.not_blocked": "Ovaj pošiljatelj nije blokiran."
 }

@@ -487,5 +487,9 @@
   "error.up_to_date": "Das ist schon die neueste Version.",
   "error.updater_not_installed": "Auf dem Server ist kein Updater eingerichtet; siehe docs/setup.md, \"Updating\".",
   "error.unsubscribe_failed": "{name} hat die Abmeldung nicht angenommen. Versuchen Sie es über die Seite.",
-  "error.no_unsubscribe_link": "Dieser Newsletter gibt nicht an, wie er abbestellt wird."
+  "error.no_unsubscribe_link": "Dieser Newsletter gibt nicht an, wie er abbestellt wird.",
+  "error.invalid_sender": "Geben Sie eine E-Mail-Adresse oder eine Domain ein, zum Beispiel example.com.",
+  "error.shared_domain": "Viele Menschen haben eine Adresse bei dieser Domain. Blockieren Sie nur die eine Adresse.",
+  "error.own_address": "Das ist eine Ihrer eigenen Adressen oder deren Domain.",
+  "error.not_blocked": "Dieser Absender ist nicht blockiert."
 }

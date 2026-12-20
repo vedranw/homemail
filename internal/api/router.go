@@ -67,6 +67,11 @@ type Store interface {
 	DeleteSession(ctx context.Context, tokenHash []byte) error
 	DeleteUserSessions(ctx context.Context, username string) (int, error)
 
+	BlockedSenders(ctx context.Context, userID int64) ([]store.BlockedSender, error)
+	BlockSender(ctx context.Context, userID int64, sender string) (store.BlockedSender, error)
+	UnblockSender(ctx context.Context, userID, id int64) error
+	InInboxFrom(ctx context.Context, accountID int64, sender string) ([]int64, error)
+
 	SavePushSubscription(ctx context.Context, sessionHash []byte, sub store.PushSubscription) error
 	DeletePushSubscriptionOf(ctx context.Context, sessionHash []byte) error
 }
@@ -242,6 +247,9 @@ func NewRouter(o Options) *gin.Engine {
 	private.PATCH("/messages/:id/labels", h.changeLabels)
 	private.POST("/messages/batch", h.batchMessages)
 	private.DELETE("/messages/:id", h.deleteMessage)
+	private.GET("/blocked", h.listBlocked)
+	private.POST("/blocked", h.blockSender)
+	private.DELETE("/blocked/:id", h.unblockSender)
 	private.GET("/server/mailboxes", h.listServerMailboxes)
 	private.POST("/send", h.send)
 	private.POST("/messages/:id/reply", h.reply)

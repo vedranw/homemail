@@ -97,6 +97,34 @@ type fakeStore struct {
 
 	unsubLinks   map[string]store.UnsubscribeLink // NewsletterLink, by key
 	unsubscribed map[string]string                // MarkUnsubscribed: how, by key
+
+	blocked   []string // BlockSender: the senders
+	inboxFrom []int64  // InInboxFrom: the same for every account
+}
+
+func (f *fakeStore) BlockedSenders(context.Context, int64) ([]store.BlockedSender, error) {
+	var list []store.BlockedSender
+	for i, s := range f.blocked {
+		list = append(list, store.BlockedSender{ID: int64(i + 1), Sender: s, CreatedAt: time.Unix(0, 0)})
+	}
+	return list, nil
+}
+
+func (f *fakeStore) BlockSender(_ context.Context, _ int64, sender string) (store.BlockedSender, error) {
+	f.blocked = append(f.blocked, sender)
+	return store.BlockedSender{ID: int64(len(f.blocked)), Sender: sender, CreatedAt: time.Unix(0, 0)}, nil
+}
+
+func (f *fakeStore) UnblockSender(_ context.Context, _, id int64) error {
+	if id > int64(len(f.blocked)) {
+		return store.ErrNotFound
+	}
+	f.blocked = slices.Delete(f.blocked, int(id-1), int(id))
+	return nil
+}
+
+func (f *fakeStore) InInboxFrom(context.Context, int64, string) ([]int64, error) {
+	return f.inboxFrom, nil
 }
 
 func (f *fakeStore) NewsletterLink(_ context.Context, _ int64, key string) (store.UnsubscribeLink, error) {

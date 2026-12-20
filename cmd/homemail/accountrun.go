@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/vedranw/homemail/internal/accounts"
 	"github.com/vedranw/homemail/internal/actions"
@@ -62,9 +63,28 @@ func startAccount(ctx context.Context, acct accounts.Account, cfg config.Config,
 	ctx, cancel := context.WithCancel(ctx)
 	r := &accountRun{acct: acct, cancel: cancel, watchDone: make(chan struct{}), log: logger}
 
+	// Every new connection for changes selects INBOX at once, so the first
+	// action on it does not wait for that.
+	r.actions = pool.New(func(ctx context.Context) (*imap.Client, error) {
+		c, err := imap.Dial(ctx, acct.IMAP)
+		if err != nil {
+			return nil, err
+		}
+		if err := c.SelectForChanges(ctx, mailbox); err != nil {
+			c.Close()
+			return nil, err
+		}
+		return c, nil
+	})
+
 	// Syncs run in the background, one at a time, on the account's context.
+	// Mail of blocked senders leaves over the connection for changes: the
+	// sync is still using its own.
 	r.syncs = pool.New(func(ctx context.Context) (*imap.Client, error) { return imap.Dial(ctx, acct.IMAP) })
-	r.runner = syncer.NewRunner(ctx, apiSync(cfg, acct, st, broker, notes, pooled(r.syncs), logger), syncTimeout)
+	sweep := func(ctx context.Context) int {
+		return sweepBlocked(ctx, st, acct.ID, connectActions(r.actions, st, acct.ID), logger)
+	}
+	r.runner = syncer.NewRunner(ctx, apiSync(cfg, acct, st, broker, notes, pooled(r.syncs), sweep, logger), syncTimeout)
 	// Watch INBOX over a connection of its own: the server reports new mail
 	// as it arrives (IMAP IDLE), and a sync fetches it within seconds.
 	go func() {
@@ -86,19 +106,6 @@ func startAccount(ctx context.Context, acct accounts.Account, cfg config.Config,
 		r.runner.Every(cfg.Sync.Interval)
 	}
 
-	// Every new connection for changes selects INBOX at once, so the first
-	// action on it does not wait for that.
-	r.actions = pool.New(func(ctx context.Context) (*imap.Client, error) {
-		c, err := imap.Dial(ctx, acct.IMAP)
-		if err != nil {
-			return nil, err
-		}
-		if err := c.SelectForChanges(ctx, mailbox); err != nil {
-			c.Close()
-			return nil, err
-		}
-		return c, nil
-	})
 	// These two connect when first needed.
 	dial := func(ctx context.Context) (*imap.Client, error) { return imap.Dial(ctx, acct.IMAP) }
 	r.download = pool.New(dial)
@@ -161,13 +168,17 @@ func (r *accountRun) stop() {
 // failure is logged here. A sync already running elsewhere (the sync
 // command) is not a failure: that one brings the mail.
 //
-// After INBOX, the browsers that asked are told about new mail in it. Also
-// when this sync found none: what the sync command brought in meanwhile is
-// announced then.
+// After INBOX, sweep takes the mail of blocked senders out of it and says
+// how many messages left. Only then are the browsers that asked told about
+// new mail, so not about those. Both also when this sync found nothing new:
+// what the sync command brought in meanwhile is seen to then.
 func apiSync(cfg config.Config, acct accounts.Account, st *store.Store, broker *events.Broker,
-	notes *notify.Notifier, connect connector, logger *slog.Logger) syncer.RunFunc {
+	notes *notify.Notifier, connect connector, sweep func(context.Context) int, logger *slog.Logger) syncer.RunFunc {
 	return func(ctx context.Context) (syncer.Result, error) {
 		onDone := func(mailbox string, res syncer.Result) {
+			if strings.EqualFold(mailbox, "INBOX") {
+				res.Removed += sweep(ctx)
+			}
 			if res.New+res.Updated+res.Removed > 0 {
 				broker.Publish(events.Event{Name: "mailbox", Data: events.MailboxSynced{
 					Account: acct.ID, Mailbox: mailbox, New: res.New, Updated: res.Updated, Removed: res.Removed,
@@ -194,6 +205,46 @@ func apiSync(cfg config.Config, acct accounts.Account, st *store.Store, broker *
 		}})
 		return res, err
 	}
+}
+
+// sweepTimeout bounds moving the mail of blocked senders after a sync,
+// which waits for it.
+const sweepTimeout = time.Minute
+
+// blockedStore finds the mail of blocked senders; see store.BlockedInInbox.
+type blockedStore interface {
+	BlockedInInbox(ctx context.Context, accountID int64) ([]int64, error)
+}
+
+// sweepBlocked moves the mail in the account's INBOX from senders its user
+// blocked to Spam, and returns how many messages it moved. What fails is
+// logged and stays in INBOX: the sweep after the next sync finds it again.
+func sweepBlocked(ctx context.Context, db blockedStore, accountID int64, connect api.Connect, logger *slog.Logger) int {
+	ctx, cancel := context.WithTimeout(ctx, sweepTimeout)
+	defer cancel()
+	ids, err := db.BlockedInInbox(ctx, accountID)
+	if err != nil {
+		logger.Error("look for mail of blocked senders", "err", err)
+		return 0
+	}
+	if len(ids) == 0 {
+		return 0 // nearly always, and without asking the mail server
+	}
+	act, release, err := connect(ctx)
+	if err != nil {
+		logger.Warn("connect to move mail of blocked senders", "messages", len(ids), "err", err)
+		return 0
+	}
+	defer release()
+	done, failed, _ := act.SpamOf(ctx, ids)
+	for _, err := range failed { // one of the reasons: mostly they are the same
+		logger.Warn("move mail of blocked senders to Spam", "failed", len(failed), "err", err)
+		break
+	}
+	if len(done) > 0 {
+		logger.Info("moved mail of blocked senders to Spam", "messages", len(done))
+	}
+	return len(done)
 }
 
 // pooled is the connector that borrows the pool's connection and gives it
