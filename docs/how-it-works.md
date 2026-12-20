@@ -67,8 +67,12 @@ arrived meanwhile waits for the timer. After every sync an event goes out on
 **One sync at a time.** Only one sync of an account runs at a time, also
 across processes: a Postgres advisory lock keeps the `sync` command and the
 server from syncing at the same moment, and the `sync` command then says that
-another sync is running. On Ctrl+C a running sync stops after the batch it is
-on, and the server waits for it before it exits.
+another sync is running. Such a lock belongs to a database connection and
+goes with it, so a crash never leaves an account locked. All locks of a
+process share one connection, apart from those the queries use, so any number
+of accounts can sync at once without the web interface waiting for a
+connection. On Ctrl+C a running sync stops after the batch it is on, and the
+server waits for it before it exits.
 
 **Several accounts.** Each account gets its own sync on the timer, its own
 watch for new mail and its own connections, so a slow server or a long sync

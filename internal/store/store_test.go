@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -710,6 +711,163 @@ func TestLockSync(t *testing.T) {
 		t.Fatalf("LockSync after unlock: %v", err)
 	}
 	unlock3()
+}
+
+// TestLockSyncManyAccounts syncs more accounts at once than the pool has
+// connections: the locks must leave the queries theirs, those of the syncs
+// themselves and of the web interface.
+func TestLockSyncManyAccounts(t *testing.T) {
+	s := newTestStore(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	for id := range int64(3 * maxConns) {
+		unlock, err := s.LockSync(ctx, id+1)
+		if err != nil {
+			t.Fatalf("LockSync of account %d with %d others locked: %v", id+1, id, err)
+		}
+		defer unlock()
+		if _, err := s.ListAccounts(ctx); err != nil {
+			t.Fatalf("query with %d accounts locked: %v", id+1, err)
+		}
+	}
+}
+
+// newOtherProcess opens a second store on the same database. Its locks are
+// on another session, as those of another process are.
+func newOtherProcess(t *testing.T, s *Store) *Store {
+	t.Helper()
+	other, err := New(context.Background(), s.pool.Config().ConnString())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(other.Close)
+	return other
+}
+
+func TestLockSyncOtherProcess(t *testing.T) {
+	s := newTestStore(t)
+	other := newOtherProcess(t, s)
+	ctx := context.Background()
+
+	unlock1, err := s.LockSync(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unlock2, err := s.LockSync(ctx, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id := range int64(2) {
+		if _, err := other.LockSync(ctx, id+1); !errors.Is(err, ErrLocked) {
+			t.Errorf("account %d locked by another process: error = %v, want ErrLocked", id+1, err)
+		}
+	}
+
+	// Both locks are on one connection; giving one back keeps the other.
+	unlock2()
+	if unlock, err := other.LockSync(ctx, 2); err != nil {
+		t.Errorf("account 2 after the other process unlocked it: %v", err)
+	} else {
+		unlock()
+	}
+	if _, err := other.LockSync(ctx, 1); !errors.Is(err, ErrLocked) {
+		t.Errorf("account 1 after the other process unlocked 2: error = %v, want ErrLocked", err)
+	}
+
+	unlock1()
+	if unlock, err := other.LockSync(ctx, 1); err != nil {
+		t.Errorf("account 1 after the other process unlocked it: %v", err)
+	} else {
+		unlock()
+	}
+	if s.locks.conn != nil || other.locks.conn != nil {
+		t.Error("a connection for locks is open with no lock held")
+	}
+}
+
+// TestLockSyncLostConnection cuts the connection of the locks, as the system
+// does when a program dies.
+func TestLockSyncLostConnection(t *testing.T) {
+	s := newTestStore(t)
+	other := newOtherProcess(t, s)
+	ctx := context.Background()
+
+	unlock, err := s.LockSync(ctx, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.locks.conn.PgConn().Conn().Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// No lock is left behind, once Postgres has noticed.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		unlock, err := other.LockSync(ctx, 1)
+		if err == nil {
+			unlock()
+			break
+		}
+		if !errors.Is(err, ErrLocked) || time.Now().After(deadline) {
+			t.Fatalf("account 1 after the process that locked it died: %v", err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	// Should the program live on, its own second sync is still kept out, and
+	// after the sync that lost its lock everything is as before.
+	if _, err := s.LockSync(ctx, 1); !errors.Is(err, ErrLocked) {
+		t.Errorf("second LockSync after losing the connection: error = %v, want ErrLocked", err)
+	}
+	unlock()
+	unlock, err = s.LockSync(ctx, 1)
+	if err != nil {
+		t.Fatalf("LockSync after losing the connection and unlocking: %v", err)
+	}
+	defer unlock()
+	if _, err := other.LockSync(ctx, 1); !errors.Is(err, ErrLocked) {
+		t.Errorf("account locked anew by another process: error = %v, want ErrLocked", err)
+	}
+}
+
+// TestLockSyncAtOnce has two processes sync the same few accounts from many
+// goroutines, and checks that no account is ever synced twice at a time.
+func TestLockSyncAtOnce(t *testing.T) {
+	s := newTestStore(t)
+	stores := []*Store{s, newOtherProcess(t, s)}
+	ctx := context.Background()
+
+	const accounts = 3
+	var syncing [accounts]atomic.Int32
+	var locked atomic.Int32
+	var wg sync.WaitGroup
+	for i := range 24 {
+		wg.Go(func() {
+			for n := range 20 {
+				id := (i + n) % accounts
+				unlock, err := stores[i%2].LockSync(ctx, int64(id+1))
+				if errors.Is(err, ErrLocked) {
+					continue
+				}
+				if err != nil {
+					t.Errorf("LockSync: %v", err)
+					return
+				}
+				locked.Add(1)
+				if syncing[id].Add(1) != 1 {
+					t.Errorf("account %d is synced twice at a time", id+1)
+				}
+				time.Sleep(time.Millisecond)
+				syncing[id].Add(-1)
+				unlock()
+			}
+		})
+	}
+	wg.Wait()
+	if locked.Load() == 0 {
+		t.Error("no sync got a lock")
+	}
 }
 
 func TestUsers(t *testing.T) {
