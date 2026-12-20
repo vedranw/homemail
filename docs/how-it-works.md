@@ -177,7 +177,30 @@ Messages are plain text (UTF-8). With files the message is
 its own name. Bcc recipients get the message, but no header names them. A
 server that says how large a message it takes (`SIZE` in its greeting) is
 checked before the upload starts, so a message that is too large fails at
-once. Gmail saves a copy in Sent Mail by itself.
+once.
+
+**The copy in Sent.** SMTP only delivers a message; keeping a copy is up to
+the mail program, which puts it in the Sent mailbox over IMAP (APPEND).
+Gmail is the exception: it puts what goes through its SMTP server in Sent
+Mail by itself, so a second copy from HomeMail would show every message
+twice. So after a message is out, HomeMail appends it, marked as read, to
+the mailbox the server marks `\Sent` (SPECIAL-USE, RFC 6154). A server that
+marks none (some Dovecot setups, Courier) gets the first of `Sent`,
+`Sent Items`, `Sent Messages` and `Sent Mail` it has, at the top or under
+`INBOX.`, and that one is treated as Sent from then on; with none of them a
+`Sent` mailbox is made, as Thunderbird would. The copy names the Bcc
+recipients in a `Bcc:` header, so you can see whom it also went to; the
+recipients' copy never does. A sync starts right after, so it shows in
+Outgoing mail.
+
+Each account has the setting on its card on the Accounts page (`save_sent`
+in the database, migration 0022). Until it is changed it is off for Gmail
+(`imap.gmail.com`) and on for every other server. Turn it off if sent mail
+shows up twice: some other providers keep a copy too. If the copy cannot be
+made (the server is down, the mailbox is over its quota), the message is
+still sent and is not sent again; the answer says so and the web interface
+shows a warning. Read receipts sent and one-click unsubscribe mail are
+messages of the program, not yours: they are not kept.
 
 ## Notifications of new mail
 

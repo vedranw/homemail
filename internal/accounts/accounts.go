@@ -120,6 +120,24 @@ type Account struct {
 	// for none yet (the account in .env before the first user), which the
 	// admins see.
 	Owner int64
+	// SaveSent is the user's choice of whether sent mail is copied into
+	// Sent; nil if they made none. See SavesSent.
+	SaveSent *bool
+}
+
+// SavesSent reports whether HomeMail puts a copy of every message sent from
+// the account into its Sent mailbox: as the user chose, or else unless the
+// mail server does it by itself. Gmail does; most others, Dovecot among
+// them, keep only what a mail program puts there.
+func (a Account) SavesSent() bool {
+	if a.SaveSent != nil {
+		return *a.SaveSent
+	}
+	switch strings.ToLower(a.IMAP.Host) {
+	case "imap.gmail.com", "imap.googlemail.com":
+		return false
+	}
+	return true
 }
 
 // New is what it takes to add an account. Username may be empty: most
@@ -323,7 +341,7 @@ func sealed(box *secret.Box, a Account) store.Account {
 // password decrypted with box.
 func Open(a store.Account, cfg config.Config, box *secret.Box) (Account, error) {
 	if a.FromConfig() {
-		return Account{ID: a.ID, Email: a.Email, Name: a.Name, IMAP: cfg.IMAP, SMTP: cfg.SMTP, FromConfig: true, Owner: a.UserID}, nil
+		return Account{ID: a.ID, Email: a.Email, Name: a.Name, IMAP: cfg.IMAP, SMTP: cfg.SMTP, FromConfig: true, Owner: a.UserID, SaveSent: a.SaveSent}, nil
 	}
 	if box == nil {
 		return Account{}, fmt.Errorf("account %s: %w", a.Email, ErrNoKey)
@@ -341,6 +359,7 @@ func Open(a store.Account, cfg config.Config, box *secret.Box) (Account, error) 
 	}
 	opened.ID = a.ID
 	opened.Owner = a.UserID
+	opened.SaveSent = a.SaveSent
 	return opened, nil
 }
 

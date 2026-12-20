@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vedranw/homemail/internal/imap"
 	"github.com/vedranw/homemail/internal/store"
@@ -54,6 +55,9 @@ type fakeRemote struct {
 
 	labelCalls []string // CreateMailbox, RenameMailbox, DeleteMailbox calls
 	labelErr   error
+
+	appended  []string // Append calls: mailbox, flags and the message
+	appendErr error
 
 	many    []string // the calls for several messages
 	manyErr error
@@ -112,6 +116,11 @@ func (f *fakeRemote) Copy(_ context.Context, mailbox string, uidValidity, uid ui
 func (f *fakeRemote) CreateMailbox(_ context.Context, name string) error {
 	f.labelCalls = append(f.labelCalls, "create "+name)
 	return f.labelErr
+}
+
+func (f *fakeRemote) Append(_ context.Context, mailbox string, msg []byte, flags []string, _ time.Time) error {
+	f.appended = append(f.appended, fmt.Sprintf("%s %v %s", mailbox, flags, msg))
+	return f.appendErr
 }
 
 func (f *fakeRemote) RenameMailbox(_ context.Context, name, newName string) error {
@@ -735,5 +744,48 @@ func TestArchiveWithoutSpecialUse(t *testing.T) {
 	local.ref.Role = "inbox"
 	if _, err := New(remote, local, testAccount).Archive(context.Background(), 3); !errors.Is(err, errBoom) || len(remote.moves) != 0 {
 		t.Errorf("err %v, moves %+v; want boom and no move", err, remote.moves)
+	}
+}
+
+func TestSaveSent(t *testing.T) {
+	when := time.Date(2026, 12, 20, 18, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name       string
+		boxes      []imap.MailboxInfo
+		wantDest   string
+		wantCreate []string
+	}{
+		{"the server marks it", []imap.MailboxInfo{{Name: "INBOX"}, {Name: "Gesendet", Attrs: []string{`\Sent`}}}, "Gesendet", nil},
+		{"none: Sent is made", []imap.MailboxInfo{{Name: "INBOX"}, {Name: "Archive"}}, "Sent", []string{"create Sent"}},
+		{"none, all under INBOX", []imap.MailboxInfo{{Name: "INBOX", Delim: '.'}, {Name: "INBOX.Trash", Delim: '.'}}, "INBOX.Sent", []string{"create INBOX.Sent"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			remote, local := newFakes()
+			remote.mailboxes = tt.boxes
+			dest, err := New(remote, local, testAccount).SaveSent(context.Background(), []byte("Subject: Hi\r\n\r\nHello\r\n"), when)
+			if err != nil || dest != tt.wantDest {
+				t.Fatalf("SaveSent = %q, %v; want %q", dest, err, tt.wantDest)
+			}
+			if !slices.Equal(remote.labelCalls, tt.wantCreate) {
+				t.Errorf("mailboxes made: %v, want %v", remote.labelCalls, tt.wantCreate)
+			}
+			if want := []string{tt.wantDest + " [\\Seen] Subject: Hi\r\n\r\nHello\r\n"}; !slices.Equal(remote.appended, want) {
+				t.Errorf("appended %q, want %q", remote.appended, want)
+			}
+		})
+	}
+}
+
+func TestSaveSentFails(t *testing.T) {
+	remote, local := newFakes()
+	remote.mailboxes = []imap.MailboxInfo{{Name: "Sent", Attrs: []string{`\Sent`}}}
+	remote.appendErr = errors.New("NO over quota")
+	if _, err := New(remote, local, testAccount).SaveSent(context.Background(), []byte("x"), time.Now()); err == nil {
+		t.Error("SaveSent: no error, want the server's")
+	}
+	remote.mailboxes, remote.labelErr = nil, errors.New("NO cannot create")
+	if _, err := New(remote, local, testAccount).SaveSent(context.Background(), []byte("x"), time.Now()); err == nil || len(remote.appended) != 1 {
+		t.Errorf("SaveSent without a mailbox it can make: err = %v, appended %d; want an error and no second copy", err, len(remote.appended))
 	}
 }

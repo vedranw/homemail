@@ -183,7 +183,8 @@ func (h *handler) reply(c *gin.Context) {
 // deliver builds the message and sends it through the account's SMTP
 // server, or for a dry run only shows it.
 func (h *handler) deliver(c *gin.Context, a *Account, draft compose.Draft, dryRun bool) {
-	raw, err := compose.Build(draft, time.Now())
+	now := time.Now()
+	raw, err := compose.Build(draft, now)
 	if err != nil {
 		h.internalError(c, "build message", err)
 		return
@@ -226,7 +227,32 @@ func (h *handler) deliver(c *gin.Context, a *Account, draft compose.Draft, dryRu
 		return
 	}
 	h.log.Info("sent message", "to", strings.Join(draft.Recipients(), ", "))
+	if a.SaveSent.Load() {
+		resp.SavedIn, err = h.saveSent(c.Request.Context(), a, compose.WithBcc(raw, draft.Bcc), now)
+		if err != nil {
+			// It is out, and must not be sent again: this is a warning.
+			h.log.Warn("save sent message in Sent", "err", err)
+			resp.NotSaved = true
+		}
+	}
+	// The copy in Sent, ours or the server's, shows in the list soon.
+	if a.Sync != nil {
+		a.Sync.Start()
+	}
 	c.JSON(http.StatusOK, resp)
+}
+
+// saveSent puts the copy of a message sent into the account's Sent
+// mailbox. Closing the page does not stop it: the message is out already.
+func (h *handler) saveSent(ctx context.Context, a *Account, msg []byte, date time.Time) (string, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendTimeout(len(msg)))
+	defer cancel()
+	act, release, err := a.Connect(ctx)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	return act.SaveSent(ctx, msg, date)
 }
 
 // sendTimeout bounds sending a message of size bytes: as long as the other

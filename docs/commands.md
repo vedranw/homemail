@@ -163,8 +163,12 @@ homemail send --to a@example.com --bcc boss@example.com --subject "Offer" --body
 | `--dry-run` | Print the finished message instead of sending it |
 
 Use `--dry-run` first to see exactly what would be sent. The type of a file
-comes from its extension, or else from its first bytes. The server saves a
-copy in Sent Mail by itself (true for Gmail).
+comes from its extension, or else from its first bytes. After sending, a
+copy goes into the account's Sent mailbox (`saved a copy in Sent`), except
+for Gmail, which keeps one by itself; the setting is on the account's card
+on the Accounts page. If the copy fails, a warning goes to standard error
+and the command still succeeds: the message is out, and running it again
+would send it twice.
 
 ## reply
 

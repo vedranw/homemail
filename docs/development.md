@@ -130,9 +130,9 @@ attributes:
 | `file-item`, `file-remove-button` | a file to send, and its × |
 | `quote-toggle` | the ••• that shows the old message under a text reply |
 | `sender-search-link` | "all mail from this sender" next to From |
-| `toast-notice`, `toast-error` | a toast at the bottom right; inside it `toast-text`, `toast-close-button` and `toast-progress` |
+| `toast-notice`, `toast-warning`, `toast-error` | a toast at the bottom right; inside it `toast-text`, `toast-close-button` and `toast-progress` |
 | `home-mailbox-card`, `home-add-account-button` | the cards on the start page |
-| `account-card`, `account-remove-button`, `account-move-up-button`, `account-move-down-button` | an account on the Accounts page |
+| `account-card`, `account-remove-button`, `account-move-up-button`, `account-move-down-button`, `account-save-sent` | an account on the Accounts page; the last is its "Keep a copy of sent mail in Sent" box |
 | `user-card`, `user-reset-password-button`, `user-remove-button` | a user on the Users page; `data-username` is their name |
 
 ```js

@@ -2448,6 +2448,12 @@ async function sending(form, request) {
     const to = [...sent.to, ...sent.cc, ...(sent.bcc ?? [])].map((a) => a.email).join(", ");
     const n = sent.attachments?.length ?? 0;
     showNotice(n === 0 ? t("notice.sent", { to }) : t("notice.sentFiles", { to, n }));
+    if (sent.not_saved) {
+      // It went out; only the copy for Sent is missing, and sending again
+      // would send it twice. A warning, not an error: going back to the
+      // list, as comes next, takes errors away.
+      toast(t("send.notSaved"), "warning", errorTime);
+    }
     return true;
   } catch (err) {
     showError(err);
@@ -4146,6 +4152,12 @@ function drawAccounts() {
           el("strong", {}, a.name || a.email),
           a.name ? el("span", {}, a.email) : "",
           el("span", { class: "muted" }, serversText(a.servers)),
+          el(
+            "label",
+            { class: "account-option", title: t("accounts.saveSentTitle") },
+            el("input", { type: "checkbox", checked: a.save_sent, "data-testid": "account-save-sent", onchange: (event) => setSaveSent(a, event.target).catch(showError) }),
+            el("span", {}, t("accounts.saveSent")),
+          ),
         ),
         a.from_config
           ? el("span", { class: "tag", title: t("accounts.fromEnvTitle") }, t("accounts.fromEnv"))
@@ -4169,6 +4181,21 @@ async function reloadAccounts() {
   if (cal.open) {
     showCalendar(true).catch(showError); // calendars come and go with accounts
   }
+}
+
+// setSaveSent turns on or off the copy of sent mail HomeMail puts in the
+// account's Sent mailbox, as the box now says; if that fails, the box goes
+// back.
+async function setSaveSent(a, box) {
+  const on = box.checked;
+  try {
+    const changed = await send("PATCH", `/api/accounts/${a.id}`, { save_sent: on });
+    a.save_sent = changed.save_sent;
+  } catch (err) {
+    box.checked = !on;
+    throw err;
+  }
+  showNotice(t(on ? "notice.saveSentOn" : "notice.saveSentOff", { email: a.email }));
 }
 
 async function removeAccount(a) {

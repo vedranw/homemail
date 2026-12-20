@@ -290,3 +290,52 @@ func TestReplyErrors(t *testing.T) {
 		})
 	}
 }
+
+// An account whose server does not keep what is sent gets a copy in Sent,
+// with the Bcc recipients, and a sync brings it into the list.
+func TestSendSavesACopy(t *testing.T) {
+	act, m, run := &fakeActions{}, &fakeMailer{}, &fakeRunner{}
+	env := testEnv{act: act, mailer: m, sync: run}
+	acct := env.account()
+	acct.SaveSent.Store(true)
+	env.accounts = &fakeAccounts{list: []*Account{acct}}
+	body := `{"to":"jane@example.org","bcc":"Secret <hidden@example.net>","subject":"Hello","body":"Hi."}`
+
+	rec := env.do(t, newRequest(http.MethodPost, "/api/send", body))
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d; body %s", rec.Code, rec.Body)
+	}
+	if len(act.saved) != 1 || !strings.HasPrefix(act.saved[0], `Bcc: "Secret" <hidden@example.net>`+"\r\n") || !strings.HasSuffix(act.saved[0], m.raw) {
+		t.Errorf("copy in Sent = %q, want the message sent with a Bcc header first", act.saved)
+	}
+	if strings.Contains(m.raw, "hidden@example.net") {
+		t.Errorf("the message sent names the Bcc recipient")
+	}
+	if resp := decodeJSON[sentResponse](t, rec.Body.String()); resp.SavedIn != "Sent" || resp.NotSaved {
+		t.Errorf("answer = %+v, want saved_in Sent", resp)
+	}
+	if run.starts != 1 {
+		t.Errorf("%d syncs started, want 1", run.starts)
+	}
+}
+
+// Gmail keeps the copy itself: no second one. A copy that cannot be made is
+// a warning; the message is out.
+func TestSendCopyNotWantedOrFailed(t *testing.T) {
+	act := &fakeActions{}
+	rec := doWithMailer(t, &fakeStore{}, act, &fakeMailer{}, newRequest(http.MethodPost, "/api/send", `{"to":"jane@example.org","subject":"Hello"}`))
+	if rec.Code != http.StatusOK || len(act.saved) != 0 || strings.Contains(rec.Body.String(), "saved") {
+		t.Errorf("without SaveSent: status %d, copies %d, body %s; want 200 and no copy", rec.Code, len(act.saved), rec.Body)
+	}
+
+	act = &fakeActions{saveErr: errors.New("NO over quota")}
+	env := testEnv{act: act, mailer: &fakeMailer{}, sync: &fakeRunner{}}
+	acct := env.account()
+	acct.SaveSent.Store(true)
+	env.accounts = &fakeAccounts{list: []*Account{acct}}
+	rec = env.do(t, newRequest(http.MethodPost, "/api/send", `{"to":"jane@example.org","subject":"Hello"}`))
+	if resp := decodeJSON[sentResponse](t, rec.Body.String()); rec.Code != http.StatusOK || !resp.NotSaved || resp.SavedIn != "" {
+		t.Errorf("copy failed: status %d, answer %+v; want 200 with not_saved", rec.Code, resp)
+	}
+}

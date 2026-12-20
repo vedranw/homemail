@@ -156,6 +156,11 @@ Ctrl+Enter sends, and a message at the bottom right says whom it went to.
   it is opened. Many never do (Gmail, Apple Mail), and others ask their user
   first. When one comes back, the message shows ✓✓ in the list and who read
   it when under Read in its headers.
+- **Sent:** a copy of what you send goes into the account's Sent mailbox and
+  shows in Outgoing mail after the next sync, which starts at once. Gmail
+  keeps the copy itself; for other servers HomeMail puts it there (see
+  [Accounts](#accounts)). If that fails, the message is still sent, and a
+  warning says that no copy is in Sent.
 
 ## The calendar
 
@@ -241,7 +246,9 @@ arrows beside each move it up or down; on a computer an account's name in
 the list of mailboxes can also be dragged onto another's, and takes its
 place. The order is kept on the server, so every device shows the same:
 in the list of mailboxes, in the choices of an account, and the first
-account's inbox is the one that opens first. Add an account, there or on the
+account's inbox is the one that opens first. **Keep a copy of sent mail in
+Sent**, on each card, is on for every server but Gmail's, which keeps the
+copy itself; if sent mail shows up twice, turn it off. Add an account, there or on the
 start page, opens a wizard. On a fresh install with no account yet, it opens
 by itself after the first login.
 

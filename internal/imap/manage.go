@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	goimap "github.com/emersion/go-imap/v2"
 )
@@ -70,6 +71,7 @@ func (c *Client) ListMailboxes(ctx context.Context) ([]MailboxInfo, error) {
 		out = append(out, MailboxInfo{Name: l.Mailbox, Attrs: attrs, Delim: l.Delim})
 	}
 	markArchive(out)
+	markSent(out)
 	return out, nil
 }
 
@@ -99,6 +101,53 @@ func markArchive(boxes []MailboxInfo) {
 // server that marks none: Archive, or INBOX.Archive on a server that keeps
 // every mailbox under INBOX (Courier, some Dovecot setups).
 func ArchiveName(boxes []MailboxInfo) string {
+	return topName(boxes, archiveName)
+}
+
+// sentNames are what mail programs call the mailbox for sent mail, most
+// used first: Thunderbird and most others, Outlook, Apple Mail.
+var sentNames = []string{"Sent", "Sent Items", "Sent Messages", "Sent Mail"}
+
+// markSent marks the mailbox for sent mail \Sent, on a server that marks
+// none: the first of sentNames there is, at the top or under INBOX.
+// Otherwise it would show as a label of the user's, and sent mail would be
+// copied into a new mailbox beside it.
+func markSent(boxes []MailboxInfo) {
+	for _, b := range boxes {
+		if b.Role() == "sent" {
+			return
+		}
+	}
+	for _, want := range sentNames {
+		for i, b := range boxes {
+			if b.Selectable() && b.Role() == "" && strings.EqualFold(underInbox(b), want) {
+				boxes[i].Attrs = append(slices.Clone(b.Attrs), `\Sent`)
+				return
+			}
+		}
+	}
+}
+
+// underInbox is the mailbox's name without "INBOX." before it.
+func underInbox(b MailboxInfo) string {
+	if b.Delim != 0 {
+		prefix := "INBOX" + string(b.Delim)
+		if len(b.Name) > len(prefix) && strings.EqualFold(b.Name[:len(prefix)], prefix) {
+			return b.Name[len(prefix):]
+		}
+	}
+	return b.Name
+}
+
+// SentName is the name a new mailbox for sent mail gets, on a server that
+// has none: Sent, or INBOX.Sent where every mailbox is under INBOX.
+func SentName(boxes []MailboxInfo) string {
+	return topName(boxes, sentNames[0])
+}
+
+// topName is name as a mailbox at the top: under INBOX on a server that
+// keeps every mailbox there.
+func topName(boxes []MailboxInfo, name string) string {
 	prefix := ""
 	for _, b := range boxes {
 		if strings.EqualFold(b.Name, "INBOX") {
@@ -115,9 +164,33 @@ func ArchiveName(boxes []MailboxInfo) string {
 		}
 	}
 	if under && len(boxes) > 1 {
-		return prefix + archiveName
+		return prefix + name
 	}
-	return archiveName
+	return name
+}
+
+// Append stores msg in the mailbox with the flags, received at date: a copy
+// of a message sent, say.
+func (c *Client) Append(ctx context.Context, mailbox string, msg []byte, flags []string, date time.Time) error {
+	stop := c.watch(ctx)
+	defer stop()
+	op := fmt.Sprintf("imap append to %q", mailbox)
+	opts := &goimap.AppendOptions{Time: date}
+	for _, f := range flags {
+		opts.Flags = append(opts.Flags, goimap.Flag(f))
+	}
+	cmd := c.c.Append(mailbox, int64(len(msg)), opts)
+	if _, err := cmd.Write(msg); err != nil {
+		cmd.Close()
+		return c.fail(ctx, op, err)
+	}
+	if err := cmd.Close(); err != nil {
+		return c.fail(ctx, op, err)
+	}
+	if _, err := cmd.Wait(); err != nil {
+		return c.fail(ctx, op, err)
+	}
+	return nil
 }
 
 // CreateMailbox makes a new mailbox; with Gmail, a new label.

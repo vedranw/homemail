@@ -53,7 +53,9 @@ the mail server in the background instead and answers you from its own copy.
   `after:`, ...). Older mail that was never downloaded is searched on the
   mail server.
 - **Writing**: new message, Reply and Reply all, Cc and Bcc, files up to
-  25 MB, dropped on the form or picked.
+  25 MB, dropped on the form or picked. What you send is kept in Sent, on
+  any server: HomeMail puts the copy there itself, except where the server
+  does it (Gmail).
 - **Read receipts** the honest way (RFC 8098): ask for one when sending, and
   see ✓✓ when the recipient's program sends it back. When someone asks you,
   you decide. No tracking pixels.
@@ -171,8 +173,8 @@ Every command and option is in [Commands](docs/commands.md).
   mailbox.
 - IMAP needs implicit TLS (port 993); SMTP does both TLS (465) and STARTTLS
   (587).
-- Some behaviour (the Trash mailbox, sent mail being saved by the server)
-  follows Gmail; other providers may need extra handling.
+- Some behaviour (the Trash mailbox) follows Gmail; other providers may need
+  extra handling.
 
 ## Versions
 

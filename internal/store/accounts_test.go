@@ -146,3 +146,34 @@ func TestAccountOrder(t *testing.T) {
 		t.Errorf("after adding one: %v, want %v", got, want)
 	}
 }
+
+func TestSetSaveSent(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	id, err := s.UpsertAccount(ctx, "me@example.com", "imap.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved := func() *bool {
+		t.Helper()
+		a, err := s.GetAccountByEmail(ctx, "me@example.com")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.SaveSent
+	}
+	if got := saved(); got != nil {
+		t.Errorf("a new account: SaveSent = %v, want none chosen", *got)
+	}
+	for _, on := range []bool{false, true} {
+		if err := s.SetSaveSent(ctx, id, on); err != nil {
+			t.Fatal(err)
+		}
+		if got := saved(); got == nil || *got != on {
+			t.Errorf("after SetSaveSent(%v): %v", on, got)
+		}
+	}
+	if err := s.SetSaveSent(ctx, id+100, true); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a missing account: err = %v, want ErrNotFound", err)
+	}
+}

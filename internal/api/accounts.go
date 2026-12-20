@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -29,6 +30,9 @@ type Account struct {
 	// for none yet, which the admins see (see sees).
 	Owner   int64
 	Servers accounts.Servers
+	// SaveSent is whether a copy of what is sent goes into Sent
+	// (accounts.Account.SavesSent); PATCH /api/accounts/:id changes it.
+	SaveSent atomic.Bool
 
 	Self     mail.Address // the user's own address in this account
 	Connect  Connect      // for changes on the mail server
@@ -283,6 +287,44 @@ func (h *handler) addAccount(c *gin.Context) {
 		h.log.Info("account added", "account", a.ID)
 		c.JSON(http.StatusCreated, toAccountDTO(a))
 	}
+}
+
+// accountChange is the body of PATCH /api/accounts/:id.
+type accountChange struct {
+	SaveSent *bool `json:"save_sent"`
+}
+
+// updateAccount answers PATCH /api/accounts/:id: it changes a setting of
+// the account, and answers with it as GET /api/accounts lists it.
+func (h *handler) updateAccount(c *gin.Context) {
+	id, ok := pathID(c, "invalid account id")
+	if !ok {
+		return
+	}
+	a, mine := h.myAccount(c, id)
+	if !mine {
+		abortWithCode(c, http.StatusNotFound, "account_not_found", "account not found", nil)
+		return
+	}
+	var req accountChange
+	if !bindJSON(c, &req) {
+		return
+	}
+	if req.SaveSent == nil {
+		abortWithError(c, http.StatusBadRequest, "nothing to change: give save_sent")
+		return
+	}
+	err := h.db.SetSaveSent(c.Request.Context(), a.ID, *req.SaveSent)
+	if errors.Is(err, store.ErrNotFound) {
+		abortWithCode(c, http.StatusNotFound, "account_not_found", "account not found", nil)
+		return
+	}
+	if err != nil {
+		h.internalError(c, "change account", err)
+		return
+	}
+	a.SaveSent.Store(*req.SaveSent)
+	c.JSON(http.StatusOK, toAccountDTO(a))
 }
 
 // removeAccount answers DELETE /api/accounts/:id. It stops syncing the

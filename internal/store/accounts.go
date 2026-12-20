@@ -49,6 +49,10 @@ type Account struct {
 	// in .env, before the first user exists.
 	UserID int64
 
+	// SaveSent is whether sent mail is to be copied into Sent, as the user
+	// chose; nil if they never did (see accounts.Account.SavesSent).
+	SaveSent *bool
+
 	CreatedAt time.Time
 }
 
@@ -59,7 +63,7 @@ func (a Account) FromConfig() bool {
 }
 
 const accountColumns = `id, email, name, username, imap_host, imap_port, imap_tls,
-	smtp_host, smtp_port, smtp_security, password, position, created_at, COALESCE(user_id, 0)`
+	smtp_host, smtp_port, smtp_security, password, position, created_at, COALESCE(user_id, 0), save_sent`
 
 // CreateAccount stores a new account and returns its id, or ErrExists if an
 // account with the address exists (in any letter case). It comes after the
@@ -157,6 +161,19 @@ func (s *Store) GetAccountByEmail(ctx context.Context, email string) (Account, e
 	return a, nil
 }
 
+// SetSaveSent records whether sent mail of the account is to be copied into
+// its Sent mailbox, or ErrNotFound.
+func (s *Store) SetSaveSent(ctx context.Context, id int64, on bool) error {
+	tag, err := s.pool.Exec(ctx, `UPDATE accounts SET save_sent = $2 WHERE id = $1`, id, on)
+	if err != nil {
+		return fmt.Errorf("set save sent: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return fmt.Errorf("account %d: %w", id, ErrNotFound)
+	}
+	return nil
+}
+
 // DeleteAccount deletes the account and, through the foreign keys,
 // everything stored of it: mailboxes, messages, attachments and counts.
 // Nothing changes on the mail server.
@@ -174,6 +191,6 @@ func (s *Store) DeleteAccount(ctx context.Context, id int64) error {
 func scanAccount(row pgx.Row) (Account, error) {
 	var a Account
 	err := row.Scan(&a.ID, &a.Email, &a.Name, &a.Username, &a.IMAPHost, &a.IMAPPort, &a.IMAPTLS,
-		&a.SMTPHost, &a.SMTPPort, &a.SMTPSecurity, &a.Password, &a.Position, &a.CreatedAt, &a.UserID)
+		&a.SMTPHost, &a.SMTPPort, &a.SMTPSecurity, &a.Password, &a.Position, &a.CreatedAt, &a.UserID, &a.SaveSent)
 	return a, err
 }

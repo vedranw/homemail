@@ -14,6 +14,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/vedranw/homemail/internal/imap"
 	"github.com/vedranw/homemail/internal/store"
@@ -56,6 +57,7 @@ type Remote interface {
 	DeleteForever(ctx context.Context, mailbox string, uidValidity, uid uint32) error
 	Empty(ctx context.Context, mailbox string) (int, error)
 	CreateMailbox(ctx context.Context, name string) error
+	Append(ctx context.Context, mailbox string, msg []byte, flags []string, date time.Time) error
 	RenameMailbox(ctx context.Context, name, newName string) error
 	DeleteMailbox(ctx context.Context, name string) error
 }
@@ -278,6 +280,34 @@ func (a *Actions) archiveMailbox(ctx context.Context, boxes []imap.MailboxInfo) 
 		return "", fmt.Errorf("%s made on the server but not here (run sync): %w", name, err)
 	}
 	return name, nil
+}
+
+// SaveSent puts a copy of a message just sent into the mailbox for sent
+// mail, marked as read, and returns that mailbox's name. A server without
+// one gets a mailbox named Sent, as Thunderbird would make it; the next
+// sync brings both here.
+func (a *Actions) SaveSent(ctx context.Context, msg []byte, date time.Time) (string, error) {
+	boxes, err := a.remote.ListMailboxes(ctx)
+	if err != nil {
+		return "", err
+	}
+	dest := ""
+	for _, b := range boxes {
+		if b.Role() == "sent" && b.Selectable() {
+			dest = b.Name
+			break
+		}
+	}
+	if dest == "" {
+		dest = imap.SentName(boxes)
+		if err := a.remote.CreateMailbox(ctx, dest); err != nil {
+			return "", fmt.Errorf("make %s: %w", dest, err)
+		}
+	}
+	if err := a.remote.Append(ctx, dest, msg, []string{FlagSeen}, date); err != nil {
+		return "", err
+	}
+	return dest, nil
 }
 
 // forGood reports whether a mailbox is one whose messages may be deleted for

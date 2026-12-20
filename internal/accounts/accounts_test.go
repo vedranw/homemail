@@ -421,3 +421,23 @@ func TestPlace(t *testing.T) {
 		t.Errorf("Save in place = %d, %v, stored %+v", id, err, db.saved)
 	}
 }
+
+func TestSavesSent(t *testing.T) {
+	yes, no := true, false
+	for _, tt := range []struct {
+		host   string
+		choice *bool
+		want   bool
+	}{
+		{"imap.gmail.com", nil, false}, // Gmail keeps the copy itself
+		{"IMAP.googlemail.com", nil, false},
+		{"mail.example.org", nil, true},
+		{"imap.gmail.com", &yes, true},
+		{"mail.example.org", &no, false},
+	} {
+		a := Account{IMAP: config.IMAP{Host: tt.host}, SaveSent: tt.choice}
+		if got := a.SavesSent(); got != tt.want {
+			t.Errorf("SavesSent of %s with %v = %v, want %v", tt.host, tt.choice, got, tt.want)
+		}
+	}
+}

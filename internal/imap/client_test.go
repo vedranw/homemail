@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	goimap "github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapserver"
@@ -475,5 +476,33 @@ func TestManyAtOnce(t *testing.T) {
 	}
 	if _, err := c.MoveMessages(ctx, "INBOX", uidValidity+1, []uint32{1}, "Archive"); !errors.Is(err, ErrUIDValidityChanged) {
 		t.Errorf("stale UIDVALIDITY: err = %v, want ErrUIDValidityChanged", err)
+	}
+}
+
+func TestAppend(t *testing.T) {
+	cfg, _ := startServer(t)
+	c, _ := dialTest(t, cfg)
+	ctx := context.Background()
+	msg := []byte("From: jane@example.com\r\nSubject: Sent\r\n\r\nA copy.\r\n")
+	when := time.Date(2026, 12, 20, 18, 30, 0, 0, time.UTC)
+
+	if err := c.Append(ctx, "Archive", msg, []string{`\Seen`}, when); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Select(ctx, "Archive"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.Fetch(ctx, []uint32{1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || string(got[0].Raw) != string(msg) || !slices.Contains(got[0].Flags, `\Seen`) || !got[0].Date.Equal(when) {
+		t.Errorf("Archive holds %+v, want the message, read, of %v", got, when)
+	}
+	if err := c.Append(ctx, "Nowhere", msg, nil, when); err == nil {
+		t.Error("appending to a mailbox that does not exist: no error")
+	}
+	if !c.Usable() {
+		t.Error("the server's NO broke the connection")
 	}
 }

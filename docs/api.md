@@ -70,9 +70,10 @@ code `password_change_required` from every route but `GET /api/me` and
 | `POST /api/users` | Admin only: adds a user, `{"username": "..."}`. Answers 201 with `{"user": {...}, "password": "k7qm-x2rf-9tpw-h4nd"}`, a temporary password the server says only this once; 409 if the name is taken |
 | `POST /api/users/:id/password` | Admin only: a new temporary password for the user, who is logged out everywhere; answers like `POST /api/users`. 409 for one's own user |
 | `DELETE /api/users/:id` | Admin only: removes the user, their logins, accounts and the mail stored of them; nothing changes on the mail servers. 409 for one's own user |
-| `GET /api/accounts` | The user's mail accounts in the order chosen for them (until one is chosen, the `.env` one first, then the others oldest first), with `from_config` and their servers; never a password |
+| `GET /api/accounts` | The user's mail accounts in the order chosen for them (until one is chosen, the `.env` one first, then the others oldest first), with `from_config`, their servers and `save_sent`; never a password |
 | `GET /api/accounts/guess?email=...` | Where the mail of an address probably is (`servers`: `imap_host`, `smtp_host`, ports and `smtp_security`) and who runs it (`provider`: `name`, whether it needs an `app_password`, the `steps` to one and a `help_url`, or `unsupported`) |
 | `POST /api/accounts` | Adds an account: `{"email": "...", "password": "...", "name": "Work"}`, servers optional (`imap_host`, `imap_port`, `smtp_host`, `smtp_port`, `smtp_security`, `username`). Logs in to both servers first, at once: if one fails, 422 with how each went, `{"imap": {"ok": false, "problem": "password", "message": "..."}, "smtp": {"ok": true, ...}}`, where `problem` is `password`, `unreachable`, `security` or `other`; 409 if the address is there already, 503 without a secret key (the server could not make one). Answers 201 and starts syncing it at once |
+| `PATCH /api/accounts/:id` | Changes a setting of the account: `{"save_sent": false}`, whether a copy of what is sent goes into its Sent mailbox (see [Sending](#sending)); answers with the account as `GET /api/accounts` lists it |
 | `DELETE /api/accounts/:id` | Removes an added account and its local copy of the mail; nothing changes on the mail server. 409 for the `.env` account |
 | `PUT /api/accounts/order` | Puts the accounts in an order, for every device and the next start: `{"ids": [3, 1]}`, the first first. Every account of the user must be named once (the other users' keep their order), or 409 with code `bad_order` (one was added or removed meanwhile). Answers with the list as `GET /api/accounts` does |
 | `GET /api/mailboxes` | The synced mailboxes with `total` and `unread` message counts, `last_synced_at` (`null` if never synced), `history_complete` (every message is stored) and, for a label, its `color` (`""` for none) |
@@ -151,7 +152,11 @@ curl -s -X PATCH --json '{"seen": true}' localhost:8080/api/messages/4
 `send` and `reply` take `"read_receipt": true` to ask for a read receipt
 (see [How it works](how-it-works.md#read-receipts)), and `"dry_run": true`, like `--dry-run`: the answer then
 holds the finished message in `message`, and nothing is sent. Otherwise they
-answer with the recipients, the subject and the files sent. If the files are
+answer with the recipients, the subject and the files sent, and with
+`saved_in`, the mailbox a copy went into, when the account keeps one (every
+account but Gmail's, which keeps it itself; `save_sent` on the account). If
+the message went out but the copy failed, the answer is still 200, with
+`"not_saved": true`: do not send it again. If the files are
 over 25 MB together, or the mail server says the message is too large, the
 answer is 413; if the server refuses it for its content (Gmail does so for
 programs, also inside a `.zip`), 422; for any other refusal, 502.

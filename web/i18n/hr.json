@@ -137,6 +137,7 @@
   "send.sending": "Šaljem…",
   "send.shortcut": "Ctrl+Enter šalje",
   "notice.sent": "Poslano: {to}.",
+  "send.notSaved": "Poruka je poslana, ali kopija se nije mogla spremiti u Poslano.",
   "notice.sentFiles": {
     "one": "Poslano: {to}, s {n} datotekom.",
     "few": "Poslano: {to}, s {n} datoteke.",
@@ -231,6 +232,10 @@
   "accounts.moveUp": "Pomakni gore",
   "accounts.moveDown": "Pomakni dolje",
   "accounts.orderHint": "Računi se svugdje prikazuju ovim redoslijedom. Na računalu možete i povući naziv računa u popisu pretinaca.",
+  "accounts.saveSent": "Spremaj kopiju poslane pošte u Poslano",
+  "accounts.saveSentTitle": "HomeMail sprema kopiju svake poruke poslane s ovog računa u pretinac Poslano. Gmail to radi sam, pa je ondje isključeno. Ako se poslana pošta pojavi dvaput, isključite ovo.",
+  "notice.saveSentOn": "Poslana pošta računa {email} sada se sprema u Poslano.",
+  "notice.saveSentOff": "HomeMail više ne sprema kopiju poslane pošte računa {email}.",
   "confirm.removeAccount": "Ukloniti {email}?\n\nNjegova ovdje spremljena pošta se briše. Na poslužitelju pošte ništa se ne mijenja; ponovno dodavanje računa vraća poštu.",
   "notice.removed": "Uklonjeno: {email}.",
   "wizard.titleFirst": "Dodajte svoj prvi račun e-pošte",

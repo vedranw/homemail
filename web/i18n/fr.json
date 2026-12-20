@@ -133,6 +133,7 @@
   "send.sending": "Envoi…",
   "send.shortcut": "Ctrl+Entrée pour envoyer",
   "notice.sent": "Envoyé à {to}.",
+  "send.notSaved": "Le message est parti, mais aucune copie n'a pu être mise dans Envoyés.",
   "notice.sentFiles": {
     "one": "Envoyé à {to} avec {n} fichier.",
     "other": "Envoyé à {to} avec {n} fichiers."
@@ -222,6 +223,10 @@
   "accounts.moveUp": "Monter",
   "accounts.moveDown": "Descendre",
   "accounts.orderHint": "Les comptes apparaissent partout dans cet ordre. Sur un ordinateur, vous pouvez aussi faire glisser le nom d'un compte dans la liste des boîtes.",
+  "accounts.saveSent": "Garder une copie des messages envoyés dans Envoyés",
+  "accounts.saveSentTitle": "HomeMail met une copie de chaque message envoyé depuis ce compte dans sa boîte Envoyés. Gmail le fait lui-même, c'est donc désactivé pour Gmail. Si les messages envoyés apparaissent deux fois, désactivez-le.",
+  "notice.saveSentOn": "Les messages envoyés de {email} sont maintenant gardés dans Envoyés.",
+  "notice.saveSentOff": "HomeMail ne garde plus de copie des messages envoyés de {email}.",
   "confirm.removeAccount": "Retirer {email} ?\n\nSes e-mails enregistrés ici sont supprimés. Rien ne change sur le serveur de messagerie ; si vous ajoutez à nouveau le compte, les e-mails reviennent.",
   "notice.removed": "{email} retiré.",
   "wizard.titleFirst": "Ajoutez votre premier compte de messagerie",

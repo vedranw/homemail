@@ -44,6 +44,8 @@ const testAccountID = 7
 type fakeStore struct {
 	pingErr error
 
+	saveSent map[int64]bool // SetSaveSent
+
 	mailboxes        []store.MailboxStats
 	mailboxesErr     error
 	gotMailboxesFrom int64 // account id passed to ListMailboxes
@@ -340,6 +342,14 @@ func (f *fakeStore) DeleteSession(_ context.Context, hash []byte) error {
 
 func (f *fakeStore) Ping(context.Context) error { return f.pingErr }
 
+func (f *fakeStore) SetSaveSent(_ context.Context, id int64, on bool) error {
+	if f.saveSent == nil {
+		f.saveSent = map[int64]bool{}
+	}
+	f.saveSent[id] = on
+	return nil
+}
+
 func (f *fakeStore) SavePushSubscription(_ context.Context, hash []byte, sub store.PushSubscription) error {
 	if f.pushSubs == nil {
 		f.pushSubs = map[string]store.PushSubscription{}
@@ -615,11 +625,21 @@ type fakeActions struct {
 	change     actions.LabelChange // what ChangeLabels answers
 	batchFail  []int64             // the ids the changes of several fail, with labelErr
 	calls      []string            // what was done, e.g. `SetFlag 5 \Seen true`
-	closed     bool                // the connection was closed
+	saved      []string            // SaveSent: the copies put in Sent
+	saveErr    error
+	closed     bool // the connection was closed
 
 	parts     map[string]string // ReadPart: decoded content by part number
 	readErr   error             // ReadPart fails with this,
 	failAfter int               // after handing out this many encoded bytes
+}
+
+func (f *fakeActions) SaveSent(_ context.Context, msg []byte, _ time.Time) (string, error) {
+	if f.saveErr != nil {
+		return "", f.saveErr
+	}
+	f.saved = append(f.saved, string(msg))
+	return "Sent", nil
 }
 
 func (f *fakeActions) SetFlag(_ context.Context, id int64, flag string, on bool) error {

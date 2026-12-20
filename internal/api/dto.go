@@ -245,6 +245,11 @@ type sentResponse struct {
 	Attachments []sentFileDTO `json:"attachments,omitempty"`
 	DryRun      bool          `json:"dry_run"`
 	Message     string        `json:"message,omitempty"` // the whole message, only for a dry run
+	// SavedIn is the mailbox a copy was put in; "" when the account does
+	// not save one (its server does, as Gmail's).
+	SavedIn string `json:"saved_in,omitempty"`
+	// NotSaved: the message went out, but the copy for Sent failed.
+	NotSaved bool `json:"not_saved,omitempty"`
 }
 
 // sentFileDTO is a file sent with a message.
@@ -404,6 +409,7 @@ type accountDTO struct {
 	Name       string     `json:"name"`        // "" for none
 	FromConfig bool       `json:"from_config"` // set up in .env; cannot be removed here
 	Servers    serversDTO `json:"servers"`
+	SaveSent   bool       `json:"save_sent"` // a copy of what is sent goes into Sent
 }
 
 // serversDTO is where an account's mail is.
@@ -422,6 +428,7 @@ func toAccountDTO(a *Account) accountDTO {
 		Name:       a.Name,
 		FromConfig: a.FromConfig,
 		Servers:    toServersDTO(a.Servers),
+		SaveSent:   a.SaveSent.Load(),
 	}
 }
 

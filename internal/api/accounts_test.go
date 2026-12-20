@@ -252,3 +252,32 @@ func TestRoutesFindTheirAccount(t *testing.T) {
 		t.Errorf("message of an unknown account: status = %d, want 404", rec.Code)
 	}
 }
+
+func TestUpdateAccount(t *testing.T) {
+	db := &fakeStore{}
+	env := testEnv{db: db}
+	acct := env.account()
+	env.accounts = &fakeAccounts{list: []*Account{acct}}
+
+	rec := env.do(t, newRequest(http.MethodPatch, fmt.Sprintf("/api/accounts/%d", acct.ID), `{"save_sent":true}`))
+	if rec.Code != http.StatusOK || !acct.SaveSent.Load() || !db.saveSent[acct.ID] {
+		t.Fatalf("status %d, setting %v, stored %v; body %s", rec.Code, acct.SaveSent.Load(), db.saveSent, rec.Body)
+	}
+	if resp := decodeJSON[accountDTO](t, rec.Body.String()); !resp.SaveSent {
+		t.Errorf("answer = %+v, want save_sent", resp)
+	}
+	for _, tt := range []struct {
+		path, body string
+		want       int
+	}{
+		{fmt.Sprintf("/api/accounts/%d", acct.ID), `{}`, http.StatusBadRequest},
+		{"/api/accounts/999", `{"save_sent":false}`, http.StatusNotFound},
+	} {
+		if rec := env.do(t, newRequest(http.MethodPatch, tt.path, tt.body)); rec.Code != tt.want {
+			t.Errorf("PATCH %s %s = %d, want %d", tt.path, tt.body, rec.Code, tt.want)
+		}
+	}
+	if !acct.SaveSent.Load() {
+		t.Error("a refused change changed the setting")
+	}
+}

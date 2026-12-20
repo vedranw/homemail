@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	gomail "github.com/emersion/go-message/mail"
+
 	"github.com/vedranw/homemail/internal/mail"
 )
 
@@ -207,5 +209,24 @@ func TestBuildWithAttachments(t *testing.T) {
 	_, data, err := mail.AttachmentContent(bytes.NewReader(raw), 0)
 	if err != nil || !bytes.Equal(data, pdf) {
 		t.Errorf("content of the first attachment differs: %v", err)
+	}
+}
+
+func TestWithBcc(t *testing.T) {
+	msg := []byte("From: <me@example.com>\r\nSubject: Hi\r\n\r\nHello\r\n")
+	if got := WithBcc(msg, nil); string(got) != string(msg) {
+		t.Errorf("without Bcc: %q, want the message as it is", got)
+	}
+	got := WithBcc(msg, []mail.Address{{Name: "Ana Šimić", Email: "ana@example.com"}, {Email: "bob@example.net"}})
+	parsed, err := gomail.CreateReader(bytes.NewReader(got))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bcc, err := parsed.Header.AddressList("Bcc")
+	if err != nil || len(bcc) != 2 || bcc[0].Name != "Ana Šimić" || bcc[1].Address != "bob@example.net" {
+		t.Errorf("Bcc = %v, %v; want both, the name decoded", bcc, err)
+	}
+	if s, _ := parsed.Header.Subject(); s != "Hi" || !bytes.HasSuffix(got, msg[len("From: <me@example.com>\r\n"):]) {
+		t.Errorf("the rest of the message changed:\n%s", got)
 	}
 }

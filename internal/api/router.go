@@ -31,6 +31,7 @@ const pingTimeout = 2 * time.Second
 // that needs more; tests replace it with a fake.
 type Store interface {
 	Ping(ctx context.Context) error
+	SetSaveSent(ctx context.Context, accountID int64, on bool) error
 	ListMailboxes(ctx context.Context, accountID int64) ([]store.MailboxStats, error)
 	MailboxByID(ctx context.Context, id int64) (store.Mailbox, error)
 	SetMailboxColor(ctx context.Context, id int64, color string) error
@@ -86,6 +87,7 @@ type Actions interface {
 	Move(ctx context.Context, id int64, dest string) error
 	Delete(ctx context.Context, id int64) (string, error)
 	Archive(ctx context.Context, id int64) (string, error)
+	SaveSent(ctx context.Context, msg []byte, date time.Time) (string, error)
 	Mailboxes(ctx context.Context) ([]imap.MailboxInfo, error)
 	ReadPart(ctx context.Context, id int64, part string, read func(io.Reader) error) error
 	DeleteForever(ctx context.Context, id int64) error
@@ -231,6 +233,7 @@ func NewRouter(o Options) *gin.Engine {
 	private.GET("/accounts", h.listAccounts)
 	private.GET("/accounts/guess", h.guessServers)
 	private.POST("/accounts", h.addAccount)
+	private.PATCH("/accounts/:id", h.updateAccount)
 	private.DELETE("/accounts/:id", h.removeAccount)
 	private.PUT("/accounts/order", h.orderAccounts)
 	private.GET("/mailboxes", h.listMailboxes)

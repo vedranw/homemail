@@ -45,6 +45,8 @@
   --on-danger: light-dark(#ffffff, #0b1220);
   --notice-bg: light-dark(#e5f1e6, #10302a);
   --notice-fg: light-dark(#1b5e33, #86efac);
+  --warning-bg: light-dark(#fdf3d8, #3a2c0c);
+  --warning-fg: light-dark(#7a4b00, #fcd34d);
   /* The colours of labels: deep enough to read on the light frame, light
      enough on the dark one. */
   --label-red: light-dark(#dc2626, #f87171);
@@ -642,7 +644,7 @@ a.menu-item {
   outline-offset: 1px;
 }
 
-/* Confirmations and errors, bottom right, over the page: showing and
+/* Confirmations, warnings and errors, bottom right, over the page: showing and
    hiding them moves nothing. The newest is at the bottom. */
 .toasts {
   position: fixed;
@@ -677,6 +679,11 @@ a.menu-item {
 .toast.error {
   background: var(--error-bg);
   color: var(--error-fg);
+}
+
+.toast.warning {
+  background: var(--warning-bg);
+  color: var(--warning-fg);
 }
 
 .toast-text {
@@ -1985,6 +1992,22 @@ button.news-unsub {
 
 .account-info .muted {
   font-size: 0.85rem;
+}
+
+/* A setting of the account: a checkbox under where its mail is. */
+.account-option {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-self: start;
+  margin-top: 0.3rem;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.account-option input {
+  width: auto;
+  margin: 0;
 }
 
 .tag {

@@ -130,6 +130,7 @@
   "send.sending": "Enviando…",
   "send.shortcut": "Ctrl+Intro envía",
   "notice.sent": "Enviado a {to}.",
+  "send.notSaved": "El mensaje se envió, pero no se pudo guardar una copia en Enviados.",
   "notice.sentFiles": {
     "one": "Enviado a {to} con {n} archivo.",
     "other": "Enviado a {to} con {n} archivos."
@@ -216,6 +217,10 @@
   "accounts.moveUp": "Subir",
   "accounts.moveDown": "Bajar",
   "accounts.orderHint": "Las cuentas aparecen en este orden en todas partes. En un ordenador también puedes arrastrar el nombre de una cuenta en la lista de buzones.",
+  "accounts.saveSent": "Guardar una copia del correo enviado en Enviados",
+  "accounts.saveSentTitle": "HomeMail guarda una copia de cada mensaje enviado desde esta cuenta en su buzón Enviados. Gmail lo hace por sí mismo, así que ahí está desactivado. Si el correo enviado aparece dos veces, desactívalo.",
+  "notice.saveSentOn": "El correo enviado de {email} ahora se guarda en Enviados.",
+  "notice.saveSentOff": "HomeMail ya no guarda una copia del correo enviado de {email}.",
   "confirm.removeAccount": "¿Quitar {email}?\n\nSe borra el correo guardado aquí. No cambia nada en el servidor de correo; si vuelves a añadir la cuenta, el correo vuelve.",
   "notice.removed": "{email} quitada.",
   "wizard.titleFirst": "Añade tu primera cuenta de correo",

@@ -130,6 +130,7 @@
   "send.sending": "Wird gesendet…",
   "send.shortcut": "Strg+Enter sendet",
   "notice.sent": "An {to} gesendet.",
+  "send.notSaved": "Die Nachricht wurde gesendet, aber in Gesendet konnte keine Kopie abgelegt werden.",
   "notice.sentFiles": {
     "one": "An {to} gesendet, mit {n} Datei.",
     "other": "An {to} gesendet, mit {n} Dateien."
@@ -213,6 +214,10 @@
   "accounts.moveUp": "Nach oben",
   "accounts.moveDown": "Nach unten",
   "accounts.orderHint": "Die Konten erscheinen überall in dieser Reihenfolge. Am Computer können Sie auch den Namen eines Kontos in der Liste der Postfächer ziehen.",
+  "accounts.saveSent": "Eine Kopie gesendeter Mails in Gesendet ablegen",
+  "accounts.saveSentTitle": "HomeMail legt eine Kopie jeder von diesem Konto gesendeten Nachricht im Postfach Gesendet ab. Gmail macht das selbst, daher ist es dort aus. Wenn gesendete Mails doppelt erscheinen, schalten Sie es aus.",
+  "notice.saveSentOn": "Gesendete Mails von {email} werden jetzt in Gesendet abgelegt.",
+  "notice.saveSentOff": "HomeMail legt keine Kopie gesendeter Mails von {email} mehr ab.",
   "confirm.removeAccount": "{email} entfernen?\n\nDie hier gespeicherten E-Mails werden gelöscht. Auf dem Mailserver ändert sich nichts; wenn Sie das Konto wieder hinzufügen, kommen die E-Mails zurück.",
   "notice.removed": "{email} entfernt.",
   "wizard.titleFirst": "Ihr erstes E-Mail-Konto hinzufügen",

@@ -13,10 +13,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/vedranw/homemail/internal/accounts"
+	"github.com/vedranw/homemail/internal/actions"
 	"github.com/vedranw/homemail/internal/compose"
 	"github.com/vedranw/homemail/internal/config"
+	"github.com/vedranw/homemail/internal/imap"
 	"github.com/vedranw/homemail/internal/mail"
 	"github.com/vedranw/homemail/internal/sender"
+	"github.com/vedranw/homemail/internal/store"
 )
 
 const sendUsage = `usage: homemail send --to <addresses> --subject <text> [--cc <addresses>] [--bcc <addresses>]
@@ -143,7 +147,7 @@ func runSend(ctx context.Context, cfg config.Config, opts sendOptions, stdin *os
 		Body:        body,
 		Attachments: files,
 	}
-	return deliver(ctx, acct.SMTP, draft, opts.dryRun)
+	return deliver(ctx, st, acct, draft, opts.dryRun)
 }
 
 // readFiles reads the files to attach. Their sizes are checked first, so
@@ -182,9 +186,11 @@ func readFiles(paths []string) ([]compose.Attachment, error) {
 }
 
 // deliver builds the draft and sends it through the account's SMTP server,
-// or just prints it for a dry run.
-func deliver(ctx context.Context, smtp config.SMTP, draft compose.Draft, dryRun bool) error {
-	raw, err := compose.Build(draft, time.Now())
+// then puts a copy in Sent unless the server does; or for a dry run it just
+// prints it.
+func deliver(ctx context.Context, st *store.Store, acct accounts.Account, draft compose.Draft, dryRun bool) error {
+	now := time.Now()
+	raw, err := compose.Build(draft, now)
 	if err != nil {
 		return err
 	}
@@ -195,7 +201,7 @@ func deliver(ctx context.Context, smtp config.SMTP, draft compose.Draft, dryRun 
 		return nil
 	}
 
-	if err := sender.New(smtp).Send(ctx, draft.From.Email, draft.Recipients(), raw); err != nil {
+	if err := sender.New(acct.SMTP).Send(ctx, draft.From.Email, draft.Recipients(), raw); err != nil {
 		return err
 	}
 	files := ""
@@ -203,7 +209,28 @@ func deliver(ctx context.Context, smtp config.SMTP, draft compose.Draft, dryRun 
 		files = fmt.Sprintf(" with %d file(s), %s in all", n, sizeText(len(raw)))
 	}
 	fmt.Printf("sent to %s%s\n", strings.Join(draft.Recipients(), ", "), files)
+	if !acct.SavesSent() {
+		return nil
+	}
+	// The message is out. Failing now would make a script send it again.
+	saved, err := saveSent(ctx, st, acct, compose.WithBcc(raw, draft.Bcc), now)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "warning: no copy could be put in Sent: %v\n", err)
+		return nil
+	}
+	fmt.Printf("saved a copy in %s\n", saved)
 	return nil
+}
+
+// saveSent puts a copy of a message sent into the account's Sent mailbox,
+// over a connection of its own.
+func saveSent(ctx context.Context, st *store.Store, acct accounts.Account, msg []byte, date time.Time) (string, error) {
+	client, err := imap.Dial(ctx, acct.IMAP)
+	if err != nil {
+		return "", err
+	}
+	defer client.Close()
+	return actions.New(client, st, acct.ID).SaveSent(ctx, msg, date)
 }
 
 // sizeText writes a size for people: "512 B", "48 KB", "3.2 MB".

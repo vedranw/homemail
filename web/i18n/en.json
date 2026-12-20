@@ -130,6 +130,7 @@
   "send.sending": "Sending…",
   "send.shortcut": "Ctrl+Enter sends",
   "notice.sent": "Sent to {to}.",
+  "send.notSaved": "The message was sent, but no copy could be put in Sent.",
   "notice.sentFiles": {
     "one": "Sent to {to} with {n} file.",
     "other": "Sent to {to} with {n} files."
@@ -213,6 +214,10 @@
   "accounts.moveUp": "Move up",
   "accounts.moveDown": "Move down",
   "accounts.orderHint": "The accounts come in this order everywhere. On a computer you can also drag an account's name in the list of mailboxes.",
+  "accounts.saveSent": "Keep a copy of sent mail in Sent",
+  "accounts.saveSentTitle": "HomeMail puts a copy of every message sent from this account into its Sent mailbox. Gmail does that by itself, so it is off there. If sent mail shows up twice, turn it off.",
+  "notice.saveSentOn": "Sent mail of {email} is now kept in Sent.",
+  "notice.saveSentOff": "HomeMail no longer keeps a copy of sent mail of {email}.",
   "confirm.removeAccount": "Remove {email}?\n\nIts mail stored here is deleted. Nothing changes on the mail server; adding the account again brings the mail back.",
   "notice.removed": "Removed {email}.",
   "wizard.titleFirst": "Add your first mail account",

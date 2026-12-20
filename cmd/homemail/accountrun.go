@@ -151,6 +151,7 @@ func startAccount(ctx context.Context, acct accounts.Account, cfg config.Config,
 
 		SearchServer: searchServer(acct.IMAP, st, acct.ID, logger),
 	}
+	r.api.SaveSent.Store(acct.SavesSent())
 
 	// Log in right away, in the background, so the first action does not
 	// wait a second for it.

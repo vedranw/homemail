@@ -122,5 +122,5 @@ func runReply(ctx context.Context, cfg config.Config, opts replyOptions, stdin *
 		return err
 	}
 	draft.Attachments = files
-	return deliver(ctx, acct.SMTP, draft, opts.dryRun)
+	return deliver(ctx, st, acct, draft, opts.dryRun)
 }

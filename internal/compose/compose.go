@@ -11,6 +11,7 @@ import (
 	"time"
 
 	gomail "github.com/emersion/go-message/mail"
+	"github.com/emersion/go-message/textproto"
 
 	"github.com/vedranw/homemail/internal/mail"
 )
@@ -152,6 +153,24 @@ func Build(d Draft, now time.Time) ([]byte, error) {
 		return nil, fmt.Errorf("compose: finish message: %w", err)
 	}
 	return buf.Bytes(), nil
+}
+
+// WithBcc returns the message with a Bcc header naming bcc in front, for the
+// copy kept in Sent: there the sender sees whom it also went to. Nobody
+// else gets this copy.
+func WithBcc(msg []byte, bcc []mail.Address) []byte {
+	if len(bcc) == 0 {
+		return msg
+	}
+	var h gomail.Header
+	h.SetAddressList("Bcc", toGoMail(bcc))
+	var b bytes.Buffer
+	if err := textproto.WriteHeader(&b, h.Header.Header); err != nil {
+		return msg // a bytes.Buffer does not fail
+	}
+	// WriteHeader ends the header with an empty line; the message's own
+	// header follows instead.
+	return append(bytes.TrimSuffix(b.Bytes(), []byte("\r\n")), msg...)
 }
 
 func writeAndClose(w io.WriteCloser, data []byte) error {
