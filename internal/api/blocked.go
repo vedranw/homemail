@@ -73,7 +73,7 @@ func (h *handler) blockSender(c *gin.Context) {
 		return
 	}
 	mine := h.myAccounts(c)
-	if slices.ContainsFunc(mine, func(a *Account) bool { return block.Matches(sender, a.Self.Email) }) {
+	if isOwn(mine, sender) {
 		abortWithCode(c, http.StatusBadRequest, "own_address", "this is an address of your own, or its domain", nil)
 		return
 	}
@@ -98,6 +98,21 @@ func (h *handler) blockSender(c *gin.Context) {
 	}
 	h.log.Info("blocked a sender", "moved", resp.Moved, "failed", resp.Failed)
 	c.JSON(http.StatusOK, resp)
+}
+
+// isOwn says whether blocking sender would block one of the accounts.
+func isOwn(accounts []*Account, sender string) bool {
+	return slices.ContainsFunc(accounts, func(a *Account) bool { return block.Matches(sender, a.Self.Email) })
+}
+
+// blockableDomain returns the domain POST /api/blocked takes for everyone
+// where addr is from, or "" if it would refuse it.
+func (h *handler) blockableDomain(c *gin.Context, addr string) string {
+	domain := block.DomainOf(addr)
+	if domain == "" || isOwn(h.myAccounts(c), domain) {
+		return ""
+	}
+	return domain
 }
 
 // sendersToSpam moves the sender's mail in the account's inbox to Spam, and

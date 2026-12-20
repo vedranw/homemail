@@ -126,8 +126,12 @@ type messageDTO struct {
 	Cc        []addressDTO `json:"cc"`
 	MessageID string       `json:"message_id"` // the Message-ID header, without <>
 	Size      int64        `json:"size"`       // bytes of the raw message
-	TextBody  string       `json:"text_body"`  // plain text; made from the HTML if there is no text part
-	HasHTML   bool         `json:"has_html"`   // the HTML version comes from its own route
+	// SenderDomain is the domain that can be blocked to block everyone
+	// where the sender is; absent if it is shared, such as gmail.com, or
+	// the user's own.
+	SenderDomain string `json:"sender_domain,omitempty"`
+	TextBody     string `json:"text_body"` // plain text; made from the HTML if there is no text part
+	HasHTML      bool   `json:"has_html"`  // the HTML version comes from its own route
 	// Quote says where in TextBody the old message under a reply or a
 	// forward begins, for the interface to fold it; absent if it has none.
 	Quote   *quoteDTO   `json:"quote,omitempty"`

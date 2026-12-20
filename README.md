@@ -66,6 +66,8 @@ the mail server in the background instead and answers you from its own copy.
   **Archive** takes mail out of the inbox without deleting it. **Labels**
   in colours, kept on the mail server (Gmail's labels, other servers'
   folders), shown on each line of the list.
+- **Block a sender**, one address or a whole domain: their mail goes to Spam
+  instead of the inbox, in all your accounts.
 - **Updates in a click**: the admin sees when a new release is out, and on a
   home server one button installs it (backing up first, if you want).
 - **Large attachments on demand**: a mail with a 17 MB video arrives in a

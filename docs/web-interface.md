@@ -85,6 +85,17 @@ to the spam mailbox.
 - In **Spam**, Not spam moves it back to the inbox, which also teaches the
   server's spam filter.
 
+**Block sender**, next to the sender's address, sends their mail to Spam from
+now on: of that one address, or of everyone at its domain (not offered where
+anyone can have an address, such as gmail.com). Unless you untick it, what the
+inbox holds of them goes there too. Nothing is deleted, and it counts for all
+your accounts. For a blocked sender the button is Unblock sender. **Blocked
+senders** in the menu under your name lists them, unblocks them, and takes an
+address or a domain typed by hand. Moving a blocked sender's message back to the
+inbox asks to unblock them first, since it would not stay there. The button is
+missing where the mail server has no spam mailbox; see
+[How it works](how-it-works.md#blocked-senders).
+
 Read and starred show at once and are undone if the mail server refuses.
 
 ### Several at once

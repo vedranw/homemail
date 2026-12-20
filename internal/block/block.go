@@ -75,6 +75,25 @@ func Parse(s string) (string, error) {
 	return s, nil
 }
 
+// DomainOf returns the domain to offer for blocking everyone where addr is
+// from: the registered one, so example.com for news@mail.example.com. It is
+// "" if there is none, or if the domain is shared (see ErrShared).
+func DomainOf(addr string) string {
+	_, host, ok := strings.Cut(strings.ToLower(addr), "@")
+	if !ok {
+		return ""
+	}
+	registered, err := publicsuffix.EffectiveTLDPlusOne(host)
+	if err != nil {
+		return ""
+	}
+	domain, err := Parse(registered)
+	if err != nil {
+		return ""
+	}
+	return domain
+}
+
 // Matches says whether blocking sender, as Parse returns it, blocks mail
 // from addr. store.BlockedInInbox compares the same way, in SQL.
 func Matches(sender, addr string) bool {

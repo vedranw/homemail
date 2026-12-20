@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/vedranw/homemail/internal/imap"
+	"github.com/vedranw/homemail/internal/mail"
 )
 
 func TestBlockSender(t *testing.T) {
@@ -99,6 +100,35 @@ func TestBlockedNeedsLogin(t *testing.T) {
 	for _, r := range [][2]string{{http.MethodGet, "/api/blocked"}, {http.MethodPost, "/api/blocked"}, {http.MethodDelete, "/api/blocked/1"}} {
 		if rec := do(t, &fakeStore{}, nil, newAnonymousRequest(r[0], r[1], "")); rec.Code != http.StatusUnauthorized {
 			t.Errorf("%s %s: %d, want 401", r[0], r[1], rec.Code)
+		}
+	}
+}
+
+// A message says which domain can be blocked, also after a change to it, and
+// none where POST /api/blocked would refuse it.
+func TestSenderDomain(t *testing.T) {
+	for from, want := range map[string]string{
+		"news@mail.shop.test": "shop.test",
+		"jane@gmail.com":      "", // anyone's
+		"jane@example.com":    "", // the user's own, me@example.com
+	} {
+		msg := testMessage()
+		msg.From = mail.Address{Email: from}
+		db := &fakeStore{message: msg}
+		for _, req := range []*http.Request{
+			newRequest(http.MethodGet, "/api/messages/5", ""),
+			newRequest(http.MethodPatch, "/api/messages/5", `{"seen":true}`),
+		} {
+			rec := do(t, db, &fakeActions{}, req)
+			var got struct {
+				SenderDomain string `json:"sender_domain"`
+			}
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != http.StatusOK {
+				t.Fatalf("%s: %d %s", req.Method, rec.Code, rec.Body)
+			}
+			if got.SenderDomain != want {
+				t.Errorf("%s of mail from %s: sender_domain %q, want %q", req.Method, from, got.SenderDomain, want)
+			}
 		}
 	}
 }

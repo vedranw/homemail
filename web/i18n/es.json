@@ -494,5 +494,31 @@
   "error.invalid_sender": "Escribe una dirección de correo o un dominio, por ejemplo example.com.",
   "error.shared_domain": "Muchas personas tienen una dirección en este dominio. Bloquea solo esa dirección.",
   "error.own_address": "Es una de tus direcciones, o su dominio.",
-  "error.not_blocked": "Este remitente no está bloqueado."
+  "error.not_blocked": "Este remitente no está bloqueado.",
+  "menu.blocked": "Remitentes bloqueados",
+  "block.sender": "Bloquear remitente",
+  "block.unblockSender": "Desbloquear remitente",
+  "block.block": "Bloquear",
+  "block.unblock": "Desbloquear",
+  "block.unblockOne": "Desbloquear {sender}",
+  "block.text": "El correo nuevo de {sender} irá a spam, en todas tus cuentas. No se borra nada.",
+  "block.onlyAddress": "Solo esta dirección",
+  "block.wholeDomain": "Todo el dominio {domain}",
+  "block.move": "Mover también a spam su correo de Recibidos",
+  "block.blocked": "Bloqueado: {sender}.",
+  "block.blockedMoved": {
+    "one": "Bloqueado: {sender}; {n} mensaje movido a spam.",
+    "other": "Bloqueado: {sender}; {n} mensajes movidos a spam."
+  },
+  "block.notMoved": {
+    "one": "No se pudo mover {n} mensaje a spam.",
+    "other": "No se pudieron mover {n} mensajes a spam."
+  },
+  "block.unblocked": "Desbloqueado: {sender}.",
+  "block.backToSpam": "Has bloqueado {sender}, así que el mensaje volvería a spam en la próxima sincronización. ¿Desbloquear y mover a Recibidos?",
+  "block.unblockAndMove": "Desbloquear y mover",
+  "block.hint": "Su correo nuevo va a spam, en todas tus cuentas. Lo que ya está en spam se queda allí cuando los desbloqueas.",
+  "block.none": "No has bloqueado a nadie.",
+  "block.addLabel": "Dirección o dominio",
+  "block.since": "desde el {date}"
 }

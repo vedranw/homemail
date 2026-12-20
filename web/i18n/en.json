@@ -491,5 +491,31 @@
   "error.invalid_sender": "Enter an e-mail address or a domain, such as example.com.",
   "error.shared_domain": "Many people have an address at this domain. Block the one address instead.",
   "error.own_address": "This is an address of your own, or its domain.",
-  "error.not_blocked": "This sender is not blocked."
+  "error.not_blocked": "This sender is not blocked.",
+  "menu.blocked": "Blocked senders",
+  "block.sender": "Block sender",
+  "block.unblockSender": "Unblock sender",
+  "block.block": "Block",
+  "block.unblock": "Unblock",
+  "block.unblockOne": "Unblock {sender}",
+  "block.text": "New mail from {sender} will go to Spam, in all your accounts. Nothing is deleted.",
+  "block.onlyAddress": "Only this address",
+  "block.wholeDomain": "Everyone at {domain}",
+  "block.move": "Move their mail in the inbox to Spam too",
+  "block.blocked": "Blocked {sender}.",
+  "block.blockedMoved": {
+    "one": "Blocked {sender}; {n} message moved to Spam.",
+    "other": "Blocked {sender}; {n} messages moved to Spam."
+  },
+  "block.notMoved": {
+    "one": "{n} message could not be moved to Spam.",
+    "other": "{n} messages could not be moved to Spam."
+  },
+  "block.unblocked": "Unblocked {sender}.",
+  "block.backToSpam": "You blocked {sender}, so the message would go back to Spam at the next sync. Unblock and move to the inbox?",
+  "block.unblockAndMove": "Unblock and move",
+  "block.hint": "Their new mail goes to Spam, in all your accounts. What is in Spam already stays there when you unblock them.",
+  "block.none": "You have not blocked anyone.",
+  "block.addLabel": "Address or domain",
+  "block.since": "since {date}"
 }

@@ -500,5 +500,31 @@
   "error.invalid_sender": "Saisissez une adresse e-mail ou un domaine, par exemple example.com.",
   "error.shared_domain": "Beaucoup de personnes ont une adresse sur ce domaine. Bloquez seulement cette adresse.",
   "error.own_address": "C'est l'une de vos adresses, ou son domaine.",
-  "error.not_blocked": "Cet expéditeur n'est pas bloqué."
+  "error.not_blocked": "Cet expéditeur n'est pas bloqué.",
+  "menu.blocked": "Expéditeurs bloqués",
+  "block.sender": "Bloquer l'expéditeur",
+  "block.unblockSender": "Débloquer l'expéditeur",
+  "block.block": "Bloquer",
+  "block.unblock": "Débloquer",
+  "block.unblockOne": "Débloquer {sender}",
+  "block.text": "Les nouveaux e-mails de {sender} iront dans les spams, dans tous vos comptes. Rien n'est supprimé.",
+  "block.onlyAddress": "Seulement cette adresse",
+  "block.wholeDomain": "Tout le domaine {domain}",
+  "block.move": "Déplacer aussi leurs e-mails de la boîte de réception dans les spams",
+  "block.blocked": "{sender} : bloqué.",
+  "block.blockedMoved": {
+    "one": "{sender} : bloqué ; {n} message déplacé dans les spams.",
+    "other": "{sender} : bloqué ; {n} messages déplacés dans les spams."
+  },
+  "block.notMoved": {
+    "one": "{n} message n'a pas pu être déplacé dans les spams.",
+    "other": "{n} messages n'ont pas pu être déplacés dans les spams."
+  },
+  "block.unblocked": "{sender} : débloqué.",
+  "block.backToSpam": "Vous avez bloqué {sender} : le message retournerait donc dans les spams à la prochaine synchronisation. Débloquer et déplacer dans la boîte de réception ?",
+  "block.unblockAndMove": "Débloquer et déplacer",
+  "block.hint": "Leurs nouveaux e-mails vont dans les spams, dans tous vos comptes. Ce qui est déjà dans les spams y reste quand vous les débloquez.",
+  "block.none": "Vous n'avez bloqué personne.",
+  "block.addLabel": "Adresse ou domaine",
+  "block.since": "depuis le {date}"
 }

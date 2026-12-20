@@ -58,3 +58,20 @@ func TestMatches(t *testing.T) {
 		}
 	}
 }
+
+func TestDomainOf(t *testing.T) {
+	for addr, want := range map[string]string{
+		"News@Mail.Example.com": "example.com",
+		"shop@example.co.uk":    "example.co.uk",
+		"jane@gmail.com":        "",
+		"jane@mail.yahoo.co.uk": "",
+		"root@localhost":        "",
+		"root@[192.0.2.1]":      "",
+		"nobody":                "",
+		"":                      "",
+	} {
+		if got := DomainOf(addr); got != want {
+			t.Errorf("DomainOf(%q) = %q, want %q", addr, got, want)
+		}
+	}
+}

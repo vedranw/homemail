@@ -1140,9 +1140,13 @@ body.dragging-account * {
   color: var(--accent);
 }
 
-/* Under the sender of an open message: all the mail from that address. */
+/* Next to the sender of an open message: all the mail from that address,
+   and blocking them, a button that reads as a link. */
 .from-search {
   margin-left: 0.25rem;
+  padding: 0;
+  border: none;
+  background: none;
   font-size: 0.85rem;
   color: var(--accent);
   text-decoration: none;
@@ -2540,6 +2544,58 @@ button.news-unsub {
 .add-user input {
   color: var(--fg);
   font-size: 1rem;
+}
+
+/* Blocking a sender: the choice of the address or its domain, and whether
+   to move what is there. */
+.block-choice {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.block-choice[hidden] {
+  display: none;
+}
+
+.block-choice label,
+.block-move {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* The list of blocked senders: one line each, scrolling when long. */
+.blocked-hint {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.blocked-list {
+  display: grid;
+  max-height: 45vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.blocked-list:empty {
+  display: none;
+}
+
+.blocked-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.2rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.blocked-list button {
+  flex: none;
 }
 
 /* The labels of the open message, under its subject: a chip each, in the

@@ -491,5 +491,31 @@
   "error.invalid_sender": "Geben Sie eine E-Mail-Adresse oder eine Domain ein, zum Beispiel example.com.",
   "error.shared_domain": "Viele Menschen haben eine Adresse bei dieser Domain. Blockieren Sie nur die eine Adresse.",
   "error.own_address": "Das ist eine Ihrer eigenen Adressen oder deren Domain.",
-  "error.not_blocked": "Dieser Absender ist nicht blockiert."
+  "error.not_blocked": "Dieser Absender ist nicht blockiert.",
+  "menu.blocked": "Blockierte Absender",
+  "block.sender": "Absender blockieren",
+  "block.unblockSender": "Absender freigeben",
+  "block.block": "Blockieren",
+  "block.unblock": "Freigeben",
+  "block.unblockOne": "{sender} freigeben",
+  "block.text": "Neue E-Mails von {sender} kommen in den Spam, in allen Ihren Konten. Es wird nichts gelöscht.",
+  "block.onlyAddress": "Nur diese Adresse",
+  "block.wholeDomain": "Alle von {domain}",
+  "block.move": "Auch die E-Mails im Posteingang in den Spam verschieben",
+  "block.blocked": "{sender} ist blockiert.",
+  "block.blockedMoved": {
+    "one": "{sender} ist blockiert; {n} Nachricht in den Spam verschoben.",
+    "other": "{sender} ist blockiert; {n} Nachrichten in den Spam verschoben."
+  },
+  "block.notMoved": {
+    "one": "{n} Nachricht konnte nicht in den Spam verschoben werden.",
+    "other": "{n} Nachrichten konnten nicht in den Spam verschoben werden."
+  },
+  "block.unblocked": "{sender} ist freigegeben.",
+  "block.backToSpam": "Sie haben {sender} blockiert, daher käme die Nachricht bei der nächsten Synchronisierung zurück in den Spam. Freigeben und in den Posteingang verschieben?",
+  "block.unblockAndMove": "Freigeben und verschieben",
+  "block.hint": "Neue E-Mails dieser Absender kommen in den Spam, in allen Ihren Konten. Was schon im Spam ist, bleibt dort, wenn Sie sie freigeben.",
+  "block.none": "Sie haben niemanden blockiert.",
+  "block.addLabel": "Adresse oder Domain",
+  "block.since": "seit {date}"
 }

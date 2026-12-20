@@ -77,6 +77,7 @@ func (h *handler) updateMessage(c *gin.Context) {
 		return
 	}
 	dto := toMessageDTO(updated, a)
+	dto.SenderDomain = h.blockableDomain(c, updated.From.Email)
 	if dto.Labels, err = h.db.LabelsOf(ctx, msg.ID); err != nil {
 		h.internalError(c, "labels of message", err)
 		return

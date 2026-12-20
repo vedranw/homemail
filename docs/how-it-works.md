@@ -99,6 +99,7 @@ A block is about what comes after it. The mail that is there already stays,
 unless you ask for it to be moved as well, and so does old mail that is only
 stored later, with a new account for example. Moving a message of a blocked
 sender back to INBOX does not last: to get their mail again, unblock them.
+The web interface offers that when you move one there.
 
 Domains where anyone can have an address, such as `gmail.com`, cannot be
 blocked whole, and neither can your own addresses. Since the server does the

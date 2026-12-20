@@ -138,6 +138,7 @@ func (h *handler) getMessage(c *gin.Context) {
 		return
 	}
 	dto := toMessageDTO(msg, a)
+	dto.SenderDomain = h.blockableDomain(c, msg.From.Email)
 	labels, err := h.db.LabelsOf(c.Request.Context(), msg.ID)
 	if err != nil {
 		h.internalError(c, "labels of message", err)

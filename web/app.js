@@ -40,6 +40,7 @@ if ("caches" in window) {
 
 const state = {
   accounts: [], // the mail accounts, the one from .env first, as /api/accounts lists them
+  blocked: [], // the senders the user blocked, as /api/blocked lists them
   mailboxes: [], // every synced mailbox of every account with its counts, in navigation order
   mailbox: null, // the mailbox shown, as /api/mailboxes describes it
   listed: null, // id of the mailbox whose list is in the page
@@ -1293,7 +1294,7 @@ function showFlags(m) {
 
 function headerRows(m) {
   const rows = [
-    [t("header.from"), fromValue(m.from)],
+    [t("header.from"), fromValue(m)],
     [t("header.to"), m.to.map(addressText).join(", ")],
   ];
   if (m.cc.length > 0) {
@@ -1312,8 +1313,10 @@ function headerRows(m) {
 }
 
 // fromValue is the sender, with a link to all the mail from that address:
-// for when what they wrote about is forgotten, but not who it was.
-function fromValue(from) {
+// for when what they wrote about is forgotten, but not who it was. Next to
+// it is a button that blocks them, or unblocks them if they are.
+function fromValue(m) {
+  const from = m.from;
   if (!from.email) {
     return addressText(from);
   }
@@ -1323,7 +1326,13 @@ function fromValue(from) {
     icon("search"),
     t("msg.allFromSender"),
   );
-  return el("span", {}, addressText(from), " ", link);
+  const parts = [addressText(from), " ", link];
+  if (blocksOf(from.email).length > 0) {
+    parts.push(" ", el("button", { type: "button", class: "from-search", "data-testid": "unblock-sender-button", onclick: () => unblockOpenSender().catch(showError) }, icon("block"), t("block.unblockSender")));
+  } else if (junkOf(m.account) && !isOwnAddress(from.email)) {
+    parts.push(" ", el("button", { type: "button", class: "from-search", "data-testid": "block-sender-button", onclick: () => openBlockDialog(m) }, icon("block"), t("block.sender")));
+  }
+  return el("span", {}, ...parts);
 }
 
 // showAttachments lists the real attachments as download links. Inline parts
@@ -1555,7 +1564,10 @@ $("archive").addEventListener("click", () => {
   busy(() => moveAway((id) => send("POST", `/api/messages/${id}/archive`), t("notice.archived")));
 });
 // Not spam: back to the inbox, which also teaches the server's spam filter.
-$("not-spam").addEventListener("click", () => {
+$("not-spam").addEventListener("click", async () => {
+  if (!(await unblockForInbox([state.current]).catch(failed))) {
+    return;
+  }
   busy(() => moveAway((id) => send("POST", `/api/messages/${id}/move`, { mailbox: "INBOX" }), t("notice.notSpam")));
 });
 $("report-spam").addEventListener("click", () => {
@@ -1564,11 +1576,216 @@ $("report-spam").addEventListener("click", () => {
     busy(() => moveAway((id) => send("POST", `/api/messages/${id}/move`, { mailbox: junk.name }), t("notice.spam")));
   }
 });
-$("move-to").addEventListener("change", () => {
+$("move-to").addEventListener("change", async () => {
   const dest = $("move-to").value;
   $("move-to").value = "";
-  if (dest) {
+  if (dest && (dest !== "INBOX" || (await unblockForInbox([state.current]).catch(failed)))) {
     busy(() => moveAway((id) => send("POST", `/api/messages/${id}/move`, { mailbox: dest })));
+  }
+});
+
+// --- Blocked senders ---------------------------------------------------------------
+//
+// Mail from a blocked sender goes to Spam as it comes into the inbox. The
+// server does that, after each sync; here are the button next to the
+// sender, the dialog it opens, and the list behind Blocked senders in the
+// menu. An entry is an address, or a domain with all the domains below it.
+
+async function loadBlocked() {
+  const { blocked } = await api("/api/blocked");
+  state.blocked = blocked;
+}
+
+// blocksOf returns the entries that block an address, as block.Matches on
+// the server decides it.
+function blocksOf(email) {
+  const addr = email.toLowerCase();
+  return state.blocked.filter(({ sender }) => (sender.includes("@") ? addr === sender : addr.endsWith(`@${sender}`) || addr.endsWith(`.${sender}`)));
+}
+
+function isOwnAddress(email) {
+  return state.accounts.some((a) => a.email.toLowerCase() === email.toLowerCase());
+}
+
+// failed shows why something did not work, and answers false: it was not done.
+function failed(err) {
+  showError(err);
+  return false;
+}
+
+// drawSender draws the header of the open message again, after its sender
+// was blocked or unblocked.
+function drawSender() {
+  if (state.openId !== null && state.current?.id === state.openId) {
+    $("headers").replaceChildren(...headerRows(state.current));
+  }
+}
+
+async function unblock(entries) {
+  for (const b of entries) {
+    try {
+      await send("DELETE", `/api/blocked/${b.id}`);
+    } catch (err) {
+      if (err.body?.code !== "not_blocked") {
+        throw err; // else another tab did it
+      }
+    }
+    state.blocked = state.blocked.filter((x) => x.id !== b.id);
+  }
+  drawSender();
+}
+
+async function unblockOpenSender() {
+  const entries = blocksOf(state.current.from.email);
+  await unblock(entries);
+  showNotice(t("block.unblocked", { sender: entries.map((b) => b.sender).join(", ") }));
+}
+
+// unblockForInbox is asked before messages go back to the inbox: those of a
+// blocked sender would not stay there, so it offers to unblock them. It
+// answers whether to go on.
+async function unblockForInbox(messages) {
+  const entries = [...new Set(messages.flatMap((m) => blocksOf(m.from.email)))];
+  if (entries.length === 0) {
+    return true;
+  }
+  const sure = await ask({
+    title: t("block.unblockSender"),
+    text: t("block.backToSpam", { sender: entries.map((b) => b.sender).join(", ") }),
+    ok: t("block.unblockAndMove"),
+    okIcon: "inbox",
+  });
+  if (sure) {
+    await unblock(entries);
+  }
+  return sure;
+}
+
+let blocking = null; // the message whose sender the block dialog is about
+
+function openBlockDialog(m) {
+  blocking = m;
+  $("block-form").reset();
+  $("block-text").textContent = t("block.text", { sender: m.from.email });
+  $("block-choice").hidden = !m.sender_domain;
+  $("block-domain-text").textContent = t("block.wholeDomain", { domain: m.sender_domain ?? "" });
+  $("block-error").hidden = true;
+  $("block-dialog").showModal();
+}
+
+$("block-cancel").addEventListener("click", () => $("block-dialog").close());
+$("block-dialog-close").addEventListener("click", () => $("block-dialog").close());
+
+$("block-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const m = blocking;
+  const sender = $("block-domain").checked && m.sender_domain ? m.sender_domain : m.from.email;
+  const move = $("block-move").checked;
+  $("block-error").hidden = true;
+  $("block-fields").disabled = true;
+  let result;
+  try {
+    result = await send("POST", "/api/blocked", { sender, move });
+  } catch (err) {
+    $("block-error").textContent = err.message;
+    $("block-error").hidden = false;
+    return;
+  } finally {
+    $("block-fields").disabled = false;
+  }
+  $("block-dialog").close();
+  showNotice(result.moved > 0 ? t("block.blockedMoved", { sender: result.sender, n: result.moved }) : t("block.blocked", { sender: result.sender }));
+  if (result.failed > 0) {
+    showError(new Error(t("block.notMoved", { n: result.failed })));
+  }
+  try {
+    await loadBlocked();
+    drawSender();
+    if (result.moved > 0) {
+      await leaveBlocked(m);
+    }
+  } catch (err) {
+    showError(err);
+  }
+});
+
+// leaveBlocked brings the page up to date after a blocked sender's mail
+// went from the inbox to Spam, message m perhaps with it.
+async function leaveBlocked(m) {
+  if (state.openId === m.id && mailboxOf(m)?.role === "inbox") {
+    leaveList(m.id);
+    location.hash = listHash();
+  }
+  if (state.mailbox?.role === "inbox" && state.search === null && state.page === null) {
+    await reloadList();
+  } else {
+    await refreshCounts();
+  }
+}
+
+// drawBlocked fills the list, in alphabetical order as the server sends it.
+function drawBlocked() {
+  $("blocked-list").replaceChildren(
+    ...state.blocked.map((b) =>
+      el(
+        "li",
+        { "data-testid": "blocked-item" },
+        el("div", { class: "account-info" }, el("span", {}, b.sender), el("span", { class: "muted" }, t("block.since", { date: dayFormat.format(new Date(b.created_at)) }))),
+        el("button", { type: "button", "data-testid": "blocked-unblock-button", ariaLabel: t("block.unblockOne", { sender: b.sender }), onclick: (event) => unblockListed(b, event.currentTarget) }, t("block.unblock")),
+      ),
+    ),
+  );
+  $("blocked-none").hidden = state.blocked.length > 0;
+}
+
+function blockedError(text) {
+  $("blocked-error").textContent = text;
+  $("blocked-error").hidden = !text;
+}
+
+async function unblockListed(b, button) {
+  blockedError("");
+  button.disabled = true;
+  try {
+    await unblock([b]);
+    drawBlocked();
+    $("blocked-sender").focus(); // the button that had it is gone
+  } catch (err) {
+    button.disabled = false;
+    blockedError(err.message);
+  }
+}
+
+$("blocked-senders").addEventListener("click", async () => {
+  closeUserMenu();
+  $("blocked-form").reset();
+  blockedError("");
+  drawBlocked();
+  $("blocked-dialog").showModal();
+  try {
+    await loadBlocked(); // another tab may have changed it
+    drawBlocked();
+  } catch (err) {
+    blockedError(err.message);
+  }
+});
+$("blocked-dialog-close").addEventListener("click", () => $("blocked-dialog").close());
+
+$("blocked-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  blockedError("");
+  $("blocked-add").disabled = true;
+  try {
+    await send("POST", "/api/blocked", { sender: $("blocked-sender").value, move: false });
+    $("blocked-form").reset();
+    await loadBlocked();
+    drawBlocked();
+    drawSender();
+  } catch (err) {
+    blockedError(err.message);
+  } finally {
+    $("blocked-add").disabled = false;
+    $("blocked-sender").focus();
   }
 });
 
@@ -2127,11 +2344,12 @@ $("bulk-star").addEventListener("click", () => {
   bulkBusy(() => bulk(ms.every((m) => m.starred) ? "unstar" : "star", ms.map((m) => m.id)));
 });
 $("bulk-labels").addEventListener("click", () => openLabelsDialog([...selected]));
-$("bulk-move").addEventListener("change", () => {
+$("bulk-move").addEventListener("change", async () => {
   const dest = $("bulk-move").value;
   $("bulk-move").value = "";
-  if (dest) {
-    bulkBusy(() => bulk("move", [...selected], { mailbox: dest }));
+  const ids = [...selected];
+  if (dest && (dest !== "INBOX" || (await unblockForInbox(tickedMessages()).catch(failed)))) {
+    bulkBusy(() => bulk("move", ids, { mailbox: dest }));
   }
 });
 $("bulk-delete").addEventListener("click", async () => {
@@ -2159,9 +2377,12 @@ $("bulk-archive").addEventListener("click", () => {
     .map((m) => m.id);
   bulkBusy(() => bulk("archive", ids));
 });
-$("bulk-spam").addEventListener("click", () => {
+$("bulk-spam").addEventListener("click", async () => {
   const ms = tickedMessages();
   if (ms.every((m) => rowRole(m) === "junk")) {
+    if (!(await unblockForInbox(ms).catch(failed))) {
+      return;
+    }
     bulkBusy(() => bulk("move", ms.map((m) => m.id), { mailbox: "INBOX" }));
     return;
   }
@@ -3903,7 +4124,8 @@ function startApp(me) {
   state.username = username;
   clearError();
   loadAccounts()
-    .then(loadMailboxes)
+    // Without the blocked senders the mail shows all the same.
+    .then(() => Promise.all([loadMailboxes(), loadBlocked().catch(showError)]))
     .then(async () => {
       route(); // shows the mailbox and message the address names
       listen();
@@ -3941,6 +4163,11 @@ function showLogin() {
   $("messages").replaceChildren();
   $("mailbox-nav").replaceChildren();
   state.mailboxes = [];
+  state.blocked = [];
+  for (const dialog of [$("block-dialog"), $("blocked-dialog")]) {
+    dialog.close();
+  }
+  $("blocked-list").replaceChildren();
   state.mailbox = null;
   state.listed = null;
   $("compose").reset();

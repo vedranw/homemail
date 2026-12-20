@@ -524,5 +524,33 @@
   "error.invalid_sender": "Unesite e-mail adresu ili domenu, na primjer example.com.",
   "error.shared_domain": "Na ovoj domeni adresu ima mnogo ljudi. Blokirajte samo tu jednu adresu.",
   "error.own_address": "Ovo je vaša adresa ili njezina domena.",
-  "error.not_blocked": "Ovaj pošiljatelj nije blokiran."
+  "error.not_blocked": "Ovaj pošiljatelj nije blokiran.",
+  "menu.blocked": "Blokirani pošiljatelji",
+  "block.sender": "Blokiraj pošiljatelja",
+  "block.unblockSender": "Odblokiraj pošiljatelja",
+  "block.block": "Blokiraj",
+  "block.unblock": "Odblokiraj",
+  "block.unblockOne": "Odblokiraj {sender}",
+  "block.text": "Nova pošta s adrese {sender} ići će u Spam, na svim vašim računima. Ništa se ne briše.",
+  "block.onlyAddress": "Samo ovu adresu",
+  "block.wholeDomain": "Sve s domene {domain}",
+  "block.move": "Premjesti u Spam i njihovu poštu iz pristigle pošte",
+  "block.blocked": "Blokirano: {sender}.",
+  "block.blockedMoved": {
+    "one": "Blokirano: {sender}; {n} poruka premještena je u Spam.",
+    "few": "Blokirano: {sender}; {n} poruke premještene su u Spam.",
+    "other": "Blokirano: {sender}; {n} poruka premješteno je u Spam."
+  },
+  "block.notMoved": {
+    "one": "{n} poruka nije se mogla premjestiti u Spam.",
+    "few": "{n} poruke nisu se mogle premjestiti u Spam.",
+    "other": "{n} poruka nije se moglo premjestiti u Spam."
+  },
+  "block.unblocked": "Odblokirano: {sender}.",
+  "block.backToSpam": "Blokirali ste {sender}, pa bi se poruka pri sljedećoj sinkronizaciji vratila u Spam. Želite li odblokirati i premjestiti u pristiglu poštu?",
+  "block.unblockAndMove": "Odblokiraj i premjesti",
+  "block.hint": "Njihova nova pošta ide u Spam, na svim vašim računima. Ono što je već u Spamu ondje i ostaje kad ih odblokirate.",
+  "block.none": "Nikoga niste blokirali.",
+  "block.addLabel": "Adresa ili domena",
+  "block.since": "od {date}"
 }
