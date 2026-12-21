@@ -3,9 +3,8 @@ package imap
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
-
-	goimap "github.com/emersion/go-imap/v2"
 )
 
 // FlagOp says what UpdateFlags does with the given flags.
@@ -30,37 +29,15 @@ var (
 // if the server's differs, nothing is changed and ErrUIDValidityChanged is
 // returned. Without this check a stale UID could change a different message.
 func (c *Client) UpdateFlags(ctx context.Context, mailbox string, uidValidity, uid uint32, op FlagOp, flags ...string) ([]string, error) {
-	stop := c.watch(ctx)
-	defer stop()
-
-	if err := c.selectWritable(ctx, mailbox, uidValidity); err != nil {
+	got, err := c.UpdateFlagsOf(ctx, mailbox, uidValidity, []uint32{uid}, op, flags...)
+	if err != nil {
 		return nil, err
 	}
-
-	storeOp := goimap.StoreFlagsAdd
-	if op == RemoveFlags {
-		storeOp = goimap.StoreFlagsDel
+	f, ok := got[uid]
+	if !ok {
+		return nil, fmt.Errorf("uid %d: %w", uid, ErrMessageGone)
 	}
-	list := make([]goimap.Flag, len(flags))
-	for i, f := range flags {
-		list[i] = goimap.Flag(f)
-	}
-	uidSet := goimap.UIDSetNum(goimap.UID(uid))
-
-	// Not silent, so the server answers with the resulting flags.
-	msgs, err := c.c.Store(uidSet, &goimap.StoreFlags{Op: storeOp, Flags: list}, nil).Collect()
-	if err != nil {
-		return nil, c.fail(ctx, "imap store flags", err)
-	}
-	for _, m := range msgs {
-		if uint32(m.UID) == uid {
-			return flagStrings(m.Flags), nil
-		}
-	}
-
-	// Some servers send no update when nothing changed. Ask explicitly; if the
-	// message is not there either, it is gone.
-	return c.flagsOf(ctx, uid)
+	return f, nil
 }
 
 // NormalizeFlags returns the flags sorted and without duplicates, so two lists

@@ -68,6 +68,13 @@ func startServer(t *testing.T) (config.IMAP, *traffic) {
 // test can deliver new mail with user.Append.
 func startServerUser(t *testing.T) (config.IMAP, *traffic, *imapmemserver.User) {
 	t.Helper()
+	return startServerWith(t, func(s imapserver.Session) imapserver.Session { return s })
+}
+
+// startServerWith is startServerUser whose sessions go through wrap, so a
+// test can make the server behave differently.
+func startServerWith(t *testing.T, wrap func(imapserver.Session) imapserver.Session) (config.IMAP, *traffic, *imapmemserver.User) {
+	t.Helper()
 	user := imapmemserver.NewUser("jane", "secret")
 	for _, name := range []string{"INBOX", "Archive"} {
 		if err := user.Create(name, nil); err != nil {
@@ -84,7 +91,7 @@ func startServerUser(t *testing.T) (config.IMAP, *traffic, *imapmemserver.User) 
 	tr := &traffic{}
 	srv := imapserver.New(&imapserver.Options{
 		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {
-			return mem.NewSession(), nil, nil
+			return wrap(mem.NewSession()), nil, nil
 		},
 		Caps:         goimap.CapSet{goimap.CapIMAP4rev1: {}, goimap.CapIMAP4rev2: {}},
 		InsecureAuth: true, // plain text login; this server only listens on 127.0.0.1

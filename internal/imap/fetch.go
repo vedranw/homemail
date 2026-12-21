@@ -443,16 +443,36 @@ func (c *Client) ReadPart(ctx context.Context, mailbox string, uidValidity, uid 
 
 	// Read-write is fine: PEEK changes nothing. It saves a SELECT when the
 	// next request is a change in the same mailbox.
-	if err := c.selectWritable(ctx, mailbox, uidValidity); err != nil {
+	reused, err := c.selectWritable(ctx, mailbox, uidValidity)
+	if err != nil {
 		return err
 	}
+	found, err := c.readPart(ctx, uid, path, read)
+	if err == nil && !found && reused {
+		// Perhaps new mail this connection had not heard of: look again.
+		// read has not been called yet.
+		if err := c.selectAnew(ctx, mailbox, uidValidity); err != nil {
+			return err
+		}
+		found, err = c.readPart(ctx, uid, path, read)
+	}
+	if err != nil {
+		return err
+	}
+	if !found {
+		return fmt.Errorf("uid %d: %w", uid, ErrMessageGone)
+	}
+	return nil
+}
 
+// readPart is ReadPart in the selected mailbox. found is false, and read
+// not called, if the server knows no such message or part.
+func (c *Client) readPart(ctx context.Context, uid uint32, path []int, read func(io.Reader) error) (found bool, err error) {
 	section := &goimap.FetchItemBodySection{Part: path, Peek: true}
 	cmd := c.c.Fetch(goimap.UIDSetNum(goimap.UID(uid)), &goimap.FetchOptions{
 		UID:         true,
 		BodySection: []*goimap.FetchItemBodySection{section},
 	})
-	found := false
 	for msg := cmd.Next(); msg != nil; msg = cmd.Next() {
 		for item := msg.Next(); item != nil; item = msg.Next() {
 			data, ok := item.(imapclient.FetchItemDataBodySection)
@@ -471,15 +491,12 @@ func (c *Client) ReadPart(ctx context.Context, mailbox string, uidValidity, uid 
 				c.broken.Store(true)
 				_ = c.conn.SetDeadline(time.Now())
 				_ = cmd.Close()
-				return fmt.Errorf("read part %s: %w", part, err)
+				return found, fmt.Errorf("read part %s: %w", partString(path), err)
 			}
 		}
 	}
 	if err := cmd.Close(); err != nil {
-		return c.fail(ctx, "imap fetch part", err)
+		return found, c.fail(ctx, "imap fetch part", err)
 	}
-	if !found {
-		return fmt.Errorf("uid %d: %w", uid, ErrMessageGone)
-	}
-	return nil
+	return found, nil
 }

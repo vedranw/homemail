@@ -260,12 +260,9 @@ func (c *Client) Move(ctx context.Context, mailbox string, uidValidity, uid uint
 	stop := c.watch(ctx)
 	defer stop()
 
-	if err := c.selectWritable(ctx, mailbox, uidValidity); err != nil {
-		return err
-	}
 	// Check first, so moving a message that is already gone is an error
 	// instead of a silent success.
-	if _, err := c.flagsOf(ctx, uid); err != nil {
+	if err := c.selectMessage(ctx, mailbox, uidValidity, uid); err != nil {
 		return err
 	}
 
@@ -286,11 +283,8 @@ func (c *Client) Copy(ctx context.Context, mailbox string, uidValidity, uid uint
 	stop := c.watch(ctx)
 	defer stop()
 
-	if err := c.selectWritable(ctx, mailbox, uidValidity); err != nil {
-		return 0, 0, err
-	}
 	// As in Move: copying a message that is gone must not look like success.
-	if _, err := c.flagsOf(ctx, uid); err != nil {
+	if err := c.selectMessage(ctx, mailbox, uidValidity, uid); err != nil {
 		return 0, 0, err
 	}
 
@@ -314,14 +308,26 @@ func (c *Client) Copy(ctx context.Context, mailbox string, uidValidity, uid uint
 // On a connection that already has the mailbox selected read-write, it sends
 // nothing: the server confirmed the UIDVALIDITY when it was selected, and it
 // cannot change during a session (RFC 3501, 2.3.1.1).
-func (c *Client) selectWritable(ctx context.Context, mailbox string, uidValidity uint32) error {
+//
+// reused says so. Such a connection may not know the newest messages: the
+// server tells it about them only with the answer to its next command, and
+// until then ignores their UIDs without an error (RFC 3501, 6.4.8). So a
+// message not found on a reused selection is looked for again after
+// selectAnew, before it counts as gone.
+func (c *Client) selectWritable(ctx context.Context, mailbox string, uidValidity uint32) (reused bool, err error) {
 	if c.writable != "" && c.writable == mailbox {
 		if c.writableUIDValidity != uidValidity {
-			return fmt.Errorf("%w (stored %d, server %d)", ErrUIDValidityChanged, uidValidity, c.writableUIDValidity)
+			return false, fmt.Errorf("%w (stored %d, server %d)", ErrUIDValidityChanged, uidValidity, c.writableUIDValidity)
 		}
-		return nil
+		return true, nil
 	}
+	return false, c.selectAnew(ctx, mailbox, uidValidity)
+}
 
+// selectAnew is selectWritable that always asks the server. After it the
+// connection knows every message a sync has seen, since a sync selects the
+// mailbox too.
+func (c *Client) selectAnew(ctx context.Context, mailbox string, uidValidity uint32) error {
 	if err := c.selectForChanges(ctx, mailbox); err != nil {
 		return err
 	}
@@ -353,19 +359,17 @@ func (c *Client) selectForChanges(ctx context.Context, mailbox string) error {
 	return nil
 }
 
-// flagsOf returns the flags of one message in the selected mailbox, or
-// ErrMessageGone if it does not exist.
-func (c *Client) flagsOf(ctx context.Context, uid uint32) ([]string, error) {
-	msgs, err := c.c.Fetch(goimap.UIDSetNum(goimap.UID(uid)), &goimap.FetchOptions{UID: true, Flags: true}).Collect()
+// selectMessage selects the mailbox read-write and checks that the message
+// is in it; ErrMessageGone if not.
+func (c *Client) selectMessage(ctx context.Context, mailbox string, uidValidity, uid uint32) error {
+	_, gone, err := c.presentOf(ctx, mailbox, uidValidity, []uint32{uid})
 	if err != nil {
-		return nil, c.fail(ctx, "imap fetch flags", err)
+		return err
 	}
-	for _, m := range msgs {
-		if uint32(m.UID) == uid {
-			return flagStrings(m.Flags), nil
-		}
+	if len(gone) > 0 {
+		return fmt.Errorf("uid %d: %w", uid, ErrMessageGone)
 	}
-	return nil, fmt.Errorf("uid %d: %w", uid, ErrMessageGone)
+	return nil
 }
 
 // DeleteForever deletes one message for good: it is marked \Deleted and
@@ -381,10 +385,7 @@ func (c *Client) DeleteForever(ctx context.Context, mailbox string, uidValidity,
 	if !c.c.Caps().Has(goimap.CapUIDPlus) {
 		return fmt.Errorf("imap delete uid %d: the server cannot expunge one message (no UIDPLUS)", uid)
 	}
-	if err := c.selectWritable(ctx, mailbox, uidValidity); err != nil {
-		return err
-	}
-	if _, err := c.flagsOf(ctx, uid); err != nil {
+	if err := c.selectMessage(ctx, mailbox, uidValidity, uid); err != nil {
 		return err // already gone: say so rather than succeed silently
 	}
 	set := goimap.UIDSetNum(goimap.UID(uid))

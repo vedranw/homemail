@@ -80,12 +80,15 @@ of one never holds up another.
 
 **Changes.** Changes to mail share one IMAP connection per account, kept open
 between requests and used by one request at a time, so a change takes a few
-hundred milliseconds. Before any change the program checks that the mailbox
-was not renumbered on the server since the last sync (`UIDVALIDITY`); if it
-was, nothing is changed and you are asked to sync first. `delete` moves to
-Trash: with Gmail, IMAP's usual "mark deleted and expunge" would only remove
-a label and keep the message in All Mail. Deleting for good is allowed only
-in Trash and Spam, as `\Deleted` and `UID EXPUNGE` of that one message.
+hundred milliseconds. Before any change the program checks that the mailbox was
+not renumbered on the server since the last sync (`UIDVALIDITY`); if it was,
+nothing is changed and you are asked to sync first. A connection kept open may
+not have heard of mail that just arrived, and the server ignores a change to it
+without an error; so a message it does not find is looked for again after the
+mailbox is selected anew, before it counts as gone. `delete` moves to Trash:
+with Gmail, IMAP's usual "mark deleted and expunge" would only remove a label
+and keep the message in All Mail. Deleting for good is allowed only in Trash
+and Spam, as `\Deleted` and `UID EXPUNGE` of that one message.
 
 ## Calendars
 

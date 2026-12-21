@@ -3,6 +3,7 @@ package imap
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 
 	goimap "github.com/emersion/go-imap/v2"
@@ -22,9 +23,41 @@ func (c *Client) UpdateFlagsOf(ctx context.Context, mailbox string, uidValidity 
 	stop := c.watch(ctx)
 	defer stop()
 
-	if err := c.selectWritable(ctx, mailbox, uidValidity); err != nil {
+	reused, err := c.selectWritable(ctx, mailbox, uidValidity)
+	if err != nil {
 		return nil, err
 	}
+	got, err := c.storeFlags(ctx, uids, op, flags)
+	if err != nil {
+		return nil, err
+	}
+	if missing := without(uids, got); reused && len(missing) > 0 {
+		// Perhaps new mail this connection had not heard of, whose change
+		// the server ignored: make it again.
+		if err := c.selectAnew(ctx, mailbox, uidValidity); err != nil {
+			return nil, err
+		}
+		more, err := c.storeFlags(ctx, missing, op, flags)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(got, more)
+	}
+	// Some servers send no update for a message whose flags did not change.
+	// Ask for those; what is not there either is gone.
+	if silent := without(uids, got); len(silent) > 0 {
+		rest, err := c.flagsOfMany(ctx, silent)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(got, rest)
+	}
+	return got, nil
+}
+
+// storeFlags adds or removes flags on messages of the selected mailbox and
+// returns the flags of those the server answers for, by UID.
+func (c *Client) storeFlags(ctx context.Context, uids []uint32, op FlagOp, flags []string) (map[uint32][]string, error) {
 	storeOp := goimap.StoreFlagsAdd
 	if op == RemoveFlags {
 		storeOp = goimap.StoreFlagsDel
@@ -44,24 +77,18 @@ func (c *Client) UpdateFlagsOf(ctx context.Context, mailbox string, uidValidity 
 			got[uint32(m.UID)] = flagStrings(m.Flags)
 		}
 	}
-	// Some servers send no update for a message whose flags did not change.
-	// Ask for those; what is not there either is gone.
-	var silent []uint32
+	return got, nil
+}
+
+// without returns the uids that got has nothing for.
+func without(uids []uint32, got map[uint32][]string) []uint32 {
+	var missing []uint32
 	for _, uid := range uids {
 		if _, ok := got[uid]; !ok {
-			silent = append(silent, uid)
+			missing = append(missing, uid)
 		}
 	}
-	if len(silent) > 0 {
-		rest, err := c.flagsOfMany(ctx, silent)
-		if err != nil {
-			return nil, err
-		}
-		for uid, f := range rest {
-			got[uid] = f
-		}
-	}
-	return got, nil
+	return missing
 }
 
 // MoveMessages moves several messages of the mailbox to dest and returns
@@ -111,12 +138,22 @@ func (c *Client) DeleteForeverMessages(ctx context.Context, mailbox string, uidV
 // still there and those gone, so that a command on them all changes only
 // what exists and the caller can say which were gone.
 func (c *Client) presentOf(ctx context.Context, mailbox string, uidValidity uint32, uids []uint32) (present, gone []uint32, err error) {
-	if err := c.selectWritable(ctx, mailbox, uidValidity); err != nil {
+	reused, err := c.selectWritable(ctx, mailbox, uidValidity)
+	if err != nil {
 		return nil, nil, err
 	}
 	there, err := c.flagsOfMany(ctx, uids)
 	if err != nil {
 		return nil, nil, err
+	}
+	if reused && len(without(uids, there)) > 0 {
+		// Perhaps new mail this connection had not heard of: look again.
+		if err := c.selectAnew(ctx, mailbox, uidValidity); err != nil {
+			return nil, nil, err
+		}
+		if there, err = c.flagsOfMany(ctx, uids); err != nil {
+			return nil, nil, err
+		}
 	}
 	for _, uid := range uids {
 		if _, ok := there[uid]; ok {
