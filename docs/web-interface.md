@@ -138,7 +138,8 @@ gives it to the message at once. With Gmail the message stays one message
 with several labels. Other servers keep a copy in each folder, which is
 read, starred and deleted on its own; taking away the folder that holds
 the last copy is refused, as it would delete the message, so move it
-instead.
+instead. A copy in Trash or Spam does not count, since it goes when they
+are emptied.
 
 ## Writing
 

@@ -33,8 +33,9 @@ var (
 	ErrHasSublabels = errors.New("the label has labels below it; delete those first")
 	// ErrLastCopy means taking the label away would delete the message.
 	// Only Gmail keeps every message in All Mail; on other servers a label
-	// is a folder like any other, and this one holds the only copy.
-	ErrLastCopy = errors.New("this is the only copy of the message; move it elsewhere instead of taking the label away")
+	// is a folder like any other, and this one holds the only copy. One in
+	// Trash or Spam does not count: it goes when they are emptied.
+	ErrLastCopy = errors.New("this is the only copy of the message outside Trash and Spam; move it elsewhere instead of taking the label away")
 )
 
 // CreateLabel makes a new label on the server, and here, where it shows at
@@ -148,9 +149,9 @@ type LabelChange struct {
 // A label is a mailbox, so adding one copies the message into it (COPY),
 // and taking one away deletes the copy there. With Gmail both change only
 // the labels of the one message; elsewhere the copies are separate
-// messages, and the last one is never deleted (ErrLastCopy). The copy is
-// stored here at once when the server says where it went (UIDPLUS);
-// otherwise the next sync of the label brings it.
+// messages, and the last one outside Trash and Spam is never deleted
+// (ErrLastCopy). The copy is stored here at once when the server says where
+// it went (UIDPLUS); otherwise the next sync of the label brings it.
 //
 // The labels are changed one after the other. If one fails, those before
 // it stay changed, and the error is returned.
@@ -225,17 +226,21 @@ func (a *Actions) ChangeLabels(ctx context.Context, id int64, add, remove []int6
 	for _, l := range remove {
 		mb := labels[l]
 		var here, elsewhere []store.MessageRef
+		lasting := len(unstored) > 0 // a copy stays that is not in Trash or Spam
 		for _, c := range copies {
 			if c.MailboxID == l {
 				here = append(here, c)
-			} else {
-				elsewhere = append(elsewhere, c)
+				continue
+			}
+			elsewhere = append(elsewhere, c)
+			if !forGood(c.Role) {
+				lasting = true
 			}
 		}
 		if len(here) == 0 {
 			continue
 		}
-		if !keepsAll && len(elsewhere)+len(unstored) == 0 {
+		if !keepsAll && !lasting {
 			return change, fmt.Errorf("message %d, label %s: %w", id, mb.Name, ErrLastCopy)
 		}
 		for _, c := range here {

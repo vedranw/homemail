@@ -444,7 +444,7 @@
   "error.label_exists": "Labela ili pretinac s tim nazivom već postoji.",
   "error.not_a_label": "Mijenjati se mogu samo labele, ne Pristigla pošta, Poslano, Spam i slično.",
   "error.has_sublabels": "Ova labela ima labele ispod sebe. Najprije obrišite njih.",
-  "error.last_copy": "Ovo je jedina kopija poruke. Premjestite je umjesto da uklonite labelu.",
+  "error.last_copy": "Ovo je jedina kopija poruke izvan Otpada i Spama. Premjestite je umjesto da uklonite labelu.",
   "error.invalid_label_color": "Te boje nema.",
   "bulk.label": "Označene poruke",
   "bulk.all": "Označi sve",

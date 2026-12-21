@@ -424,7 +424,7 @@
   "error.label_exists": "Ya hay una etiqueta o buzón con ese nombre.",
   "error.not_a_label": "Solo se pueden cambiar etiquetas, no Recibidos, Enviados, Spam y similares.",
   "error.has_sublabels": "Esta etiqueta tiene etiquetas debajo. Elimínalas primero.",
-  "error.last_copy": "Es la única copia del mensaje. Muévelo a otro sitio en lugar de quitar la etiqueta.",
+  "error.last_copy": "Es la única copia del mensaje fuera de Papelera y Spam. Muévelo a otro sitio en lugar de quitar la etiqueta.",
   "error.invalid_label_color": "Ese color no existe.",
   "bulk.label": "Mensajes marcados",
   "bulk.all": "Marcar todos",

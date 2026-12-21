@@ -421,7 +421,7 @@
   "error.label_exists": "There is a label or mailbox of that name already.",
   "error.not_a_label": "Only labels can be changed, not Inbox, Sent, Spam and the like.",
   "error.has_sublabels": "This label has labels below it. Delete those first.",
-  "error.last_copy": "This is the only copy of the message. Move it elsewhere instead of taking the label away.",
+  "error.last_copy": "This is the only copy of the message outside Trash and Spam. Move it elsewhere instead of taking the label away.",
   "error.invalid_label_color": "There is no such colour.",
   "bulk.label": "Ticked messages",
   "bulk.all": "Tick all",

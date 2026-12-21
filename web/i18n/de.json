@@ -421,7 +421,7 @@
   "error.label_exists": "Es gibt schon ein Label oder Postfach mit diesem Namen.",
   "error.not_a_label": "Nur Labels lassen sich ändern, nicht Posteingang, Gesendet, Spam und dergleichen.",
   "error.has_sublabels": "Unter diesem Label liegen weitere Labels. Löschen Sie zuerst diese.",
-  "error.last_copy": "Dies ist die einzige Kopie der Nachricht. Verschieben Sie sie, statt das Label zu entfernen.",
+  "error.last_copy": "Dies ist die einzige Kopie der Nachricht außerhalb von Papierkorb und Spam. Verschieben Sie sie, statt das Label zu entfernen.",
   "error.invalid_label_color": "Diese Farbe gibt es nicht.",
   "bulk.label": "Markierte Nachrichten",
   "bulk.all": "Alle markieren",

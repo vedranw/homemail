@@ -378,6 +378,44 @@ func TestChangeLabelsKeepsTheLastCopy(t *testing.T) {
 	}
 }
 
+// A copy in Trash or Spam is not one to live on in: they are emptied, and
+// the message would go with them.
+func TestChangeLabelsDoesNotCountTrashAndSpam(t *testing.T) {
+	work := store.MessageRef{ID: 8, AccountID: testAccount, MailboxID: 20, Mailbox: "Work", UID: 40, UIDValidity: 30}
+	travel := store.MessageRef{ID: 10, AccountID: testAccount, MailboxID: 21, Mailbox: "Travel", UID: 41, UIDValidity: 31}
+	trash := store.MessageRef{ID: 9, AccountID: testAccount, MailboxID: 24, Mailbox: "Trash", Role: "trash", UID: 5, UIDValidity: 33}
+	spam := store.MessageRef{ID: 9, AccountID: testAccount, MailboxID: 22, Mailbox: "Spam", Role: "junk", UID: 5, UIDValidity: 34}
+	for _, tc := range []struct {
+		name    string
+		gmail   bool
+		open    store.MessageRef
+		copies  []store.MessageRef
+		remove  []int64
+		want    error
+		deleted []string // on the server
+	}{
+		{name: "in Trash", open: work, copies: []store.MessageRef{work, trash}, remove: []int64{20}, want: ErrLastCopy},
+		{name: "in Spam", open: work, copies: []store.MessageRef{work, spam}, remove: []int64{20}, want: ErrLastCopy},
+		{name: "opened in Trash", open: trash, copies: []store.MessageRef{work, trash}, remove: []int64{20}, want: ErrLastCopy},
+		{name: "in Trash and another label", open: work, copies: []store.MessageRef{work, trash, travel}, remove: []int64{20}, deleted: []string{"Work 30 40"}},
+		{name: "both labels at once", open: work, copies: []store.MessageRef{work, trash, travel}, remove: []int64{20, 21}, want: ErrLastCopy, deleted: []string{"Work 30 40"}},
+		{name: "Gmail", gmail: true, open: work, copies: []store.MessageRef{work, trash}, remove: []int64{20}, deleted: []string{"Work 30 40"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			remote, local := taggedFakes(tc.gmail)
+			local.ref, local.copiesOf = tc.open, tc.copies
+
+			_, err := New(remote, local, testAccount).ChangeLabels(context.Background(), tc.open.ID, nil, tc.remove)
+			if !errors.Is(err, tc.want) {
+				t.Errorf("err = %v, want %v", err, tc.want)
+			}
+			if !slices.Equal(remote.forever, tc.deleted) {
+				t.Errorf("deleted on the server = %q, want %q", remote.forever, tc.deleted)
+			}
+		})
+	}
+}
+
 func TestChangeLabelsRefuses(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
