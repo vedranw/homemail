@@ -571,12 +571,51 @@
   "event.deleted": "Evento eliminado.",
   "error.event_not_found": "Este evento ya no existe.",
   "error.event_changed": "El evento se cambió en otro sitio mientras tanto. El calendario lo muestra como está ahora; ábrelo de nuevo para cambiarlo.",
-  "error.event_repeats": "Los eventos que se repiten todavía no se pueden cambiar aquí.",
+  "error.event_repeats": "Este evento se repite. Ábrelo de nuevo y elige cuáles cambiar.",
   "error.event_guests": "Los eventos con invitados todavía no se pueden cambiar aquí.",
   "error.event_not_editable": "Este evento no se puede cambiar aquí.",
   "error.event_ends_before": "El evento debe terminar después de empezar.",
   "error.calendar_not_found": "Este calendario ya no existe.",
   "error.calendar_read_only": "Este calendario solo se puede leer.",
   "error.calendar_refused": "El servidor de calendario rechazó el cambio.",
-  "error.calendar_no_answer": "El servidor de calendario no respondió. Mira en el calendario si el cambio se hizo antes de intentarlo de nuevo."
+  "error.calendar_no_answer": "El servidor de calendario no respondió. Mira en el calendario si el cambio se hizo antes de intentarlo de nuevo.",
+  "event.repeat": "Repetición",
+  "event.repeat.never": "No se repite",
+  "event.repeat.daily": "Cada día",
+  "event.repeat.weekly": "Cada semana",
+  "event.repeat.monthly": "Cada mes",
+  "event.repeat.yearly": "Cada año",
+  "event.repeat.other": "Según una regla propia",
+  "event.every.daily": {
+    "one": "Cada {n} día",
+    "other": "Cada {n} días"
+  },
+  "event.every.weekly": {
+    "one": "Cada {n} semana",
+    "other": "Cada {n} semanas"
+  },
+  "event.every.monthly": {
+    "one": "Cada {n} mes",
+    "other": "Cada {n} meses"
+  },
+  "event.every.yearly": {
+    "one": "Cada {n} año",
+    "other": "Cada {n} años"
+  },
+  "event.interval": "Con qué frecuencia",
+  "event.days": "Días de la semana",
+  "event.ends.never": "Sin fin",
+  "event.ends.until": "Hasta un día",
+  "event.ends.count": "Tantas veces",
+  "event.until": "hasta el {date}",
+  "event.times": {
+    "one": "{n} vez",
+    "other": "{n} veces"
+  },
+  "scope.saveTitle": "Cambiar un evento que se repite",
+  "scope.this": "Solo este evento",
+  "scope.following": "Este evento y todos los siguientes",
+  "scope.all": "Todos, también los pasados",
+  "error.event_rule": "Este evento se repite según una regla que aquí no se puede mover a otro día. Cambia solo este, o elige otra repetición.",
+  "error.event_never": "Con este final, el evento nunca tendría lugar."
 }

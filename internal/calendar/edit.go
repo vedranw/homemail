@@ -19,7 +19,16 @@ import (
 
 // Why an event cannot be changed here.
 var (
-	ErrRepeats = errors.New("repeating events cannot be changed yet")
+	// ErrRepeats is for a Target that does not say which occurrences of a
+	// repeating event are meant.
+	ErrRepeats = errors.New("this event repeats: say which of its occurrences to change")
+	// ErrOccurrence is for one that names an occurrence there is not.
+	ErrOccurrence = errors.New("the event does not take place then")
+	// ErrRule is for a series that repeats by a rule that cannot be moved to
+	// another day.
+	ErrRule = errors.New("a series with this repeat rule cannot be moved to another day")
+	// ErrNever is for a change after which nothing would be left.
+	ErrNever = errors.New("the event would never take place")
 	// An event with guests is not only the user's: the server sends every
 	// guest an e-mail about a change.
 	ErrGuests = errors.New("events with guests cannot be changed yet")
@@ -33,6 +42,9 @@ type Change struct {
 	Location    *string
 	Description *string // plain text
 	Time        *Time
+	// Repeat is how the event is to repeat, for a single one too. It is only
+	// for a change of all occurrences, or of the following ones.
+	Repeat *Repeat
 }
 
 // Time is when an event takes place.
@@ -46,22 +58,52 @@ type Time struct {
 	Zone *time.Location
 }
 
+// Target is what of an event to change. For one that does not repeat it is
+// empty.
+type Target struct {
+	Occurrence string // Occurrence.ID
+	Scope      Scope
+}
+
+// Scope is how much of a repeating event to change.
+type Scope string
+
+const (
+	This      Scope = "this"      // only this occurrence
+	Following Scope = "following" // this one and all after it
+	All       Scope = "all"
+)
+
+// Edited is an event after a change.
+type Edited struct {
+	ICS []byte
+	// A change of the following occurrences splits the event in two: ICS has
+	// those before, and Rest is a new event, with this UID, for the others.
+	Rest    []byte
+	RestUID string
+}
+
 // NewEvent returns a new event with this in it, which must have a Time, and
-// its UID, which no other event in the world has.
-func NewEvent(ch Change, now time.Time) (uid string, ics []byte) {
+// its UID, which no other event in the world has. The error is ErrNever, for
+// one that ends to repeat before it begins.
+func NewEvent(ch Change, now time.Time) (uid string, ics []byte, err error) {
 	uid = newUID()
-	lines := []string{
-		"BEGIN:VCALENDAR",
-		"VERSION:2.0",
-		"PRODID:-//HomeMail//HomeMail//EN",
-		"BEGIN:VEVENT",
-		"UID:" + uid,
-		"CREATED:" + utc(now),
-		"END:VEVENT",
-		"END:VCALENDAR",
+	empty := []string{
+		"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HomeMail//HomeMail//EN",
+		"BEGIN:VEVENT", "UID:" + uid, "CREATED:" + utc(now),
+		// change replaces it.
+		"DTSTART;VALUE=DATE:" + ch.Time.Start.Format(dateLayout),
+		"END:VEVENT", "END:VCALENDAR",
 	}
-	here := clock{zone: zone{loc: ch.Time.Zone}, id: ch.Time.Zone.String()}
-	return uid, fold(change(lines, ch, here, here, now))
+	d, err := open(fold(empty))
+	if err != nil {
+		return "", nil, err
+	}
+	if err := d.changeAll(occurrence{wall: d.main.start}, ch, now); err != nil {
+		return "", nil, err
+	}
+	d.main.lines = set(d.main.lines, "SEQUENCE")
+	return uid, d.ics(), nil
 }
 
 // newUID makes a random UUID (version 4), as RFC 7986 asks for.
@@ -73,59 +115,95 @@ func newUID() string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
 }
 
-// Edit returns the event with the change made. Its errors are ErrRepeats,
-// ErrGuests and ErrNotEditable.
-func Edit(ics []byte, ch Change, now time.Time) (edited []byte, err error) {
+// Edit returns the event with the change made. Its errors are the ones
+// above.
+func Edit(ics []byte, at Target, ch Change, now time.Time) (e Edited, err error) {
 	defer guard(&err)
-	obj, err := editable(ics)
+	d, occ, err := aim(ics, &at)
+	if err != nil {
+		return Edited{}, err
+	}
+	switch at.Scope {
+	case This:
+		if ch.Repeat != nil {
+			return Edited{}, ErrRepeats // one alone does not
+		}
+		if err := d.changeOne(occ, ch, now); err != nil {
+			return Edited{}, err
+		}
+	case Following:
+		uid, rest, err := d.split(occ, now)
+		if err != nil {
+			return Edited{}, err
+		}
+		if occ, err = rest.find(at.Occurrence); err != nil {
+			return Edited{}, err
+		}
+		if err := rest.changeAll(occ, ch, now); err != nil {
+			return Edited{}, err
+		}
+		e.RestUID, e.Rest = uid, rest.ics()
+	default:
+		if err := d.changeAll(occ, ch, now); err != nil {
+			return Edited{}, err
+		}
+	}
+	e.ICS = d.ics()
+	return e, nil
+}
+
+// Remove returns the event without these occurrences, or nil if none is
+// left. Its errors are the ones above.
+func Remove(ics []byte, at Target, now time.Time) (left []byte, err error) {
+	defer guard(&err)
+	d, occ, err := aim(ics, &at)
 	if err != nil {
 		return nil, err
 	}
-	var start, end clock
-	if ch.Time != nil {
-		start, end = clocks(obj.main, ch.Time.Zone)
+	switch at.Scope {
+	case This:
+		d.leaveOut(occ, now)
+	case Following:
+		_, _, err = d.split(occ, now)
+	default:
+		return nil, nil
 	}
-	return fold(nextVersion(change(unfold(ics), ch, start, end, now))), nil
-}
-
-// Editable says why the event cannot be changed or deleted here, or nil if
-// it can.
-func Editable(ics []byte) (err error) {
-	defer guard(&err)
-	_, err = editable(ics)
-	return err
-}
-
-func editable(ics []byte) (object, error) {
-	obj, err := parse(ics)
 	if err != nil {
-		return object{}, ErrNotEditable
+		return nil, err
 	}
-	events := 0
-	for _, line := range unfold(ics) {
-		switch name(line) {
-		case "RRULE", "RDATE":
-			// Those of a time zone say when summer time begins.
-			if events > 0 {
-				return object{}, ErrRepeats
-			}
-		case "RECURRENCE-ID":
-			return object{}, ErrRepeats
-		case "BEGIN":
-			if isLine(line, "BEGIN:VEVENT") {
-				events++
-			} else if isLine(line, "BEGIN:VTIMEZONE") && events > 0 {
-				return object{}, ErrNotEditable // see above; nobody writes it there
-			}
-		}
+	// Read again: the text counts, not what this package thinks it wrote.
+	if d, err = open(d.ics()); err != nil {
+		return nil, err
 	}
-	if obj.main == nil || events != 1 {
-		return object{}, ErrNotEditable
+	if !d.object().takesPlace(time.Time{}) {
+		return nil, nil
 	}
-	if obj.main.guests {
-		return object{}, ErrGuests
+	return d.ics(), nil
+}
+
+// aim reads an event to change and finds the occurrence. It puts the scope
+// right: what does not repeat, or not before this occurrence, is changed as a
+// whole.
+func aim(ics []byte, at *Target) (*draft, occurrence, error) {
+	d, err := open(ics)
+	if err != nil {
+		return nil, occurrence{}, err
 	}
-	return obj, nil
+	if !d.object().repeats() {
+		at.Scope = All
+		return d, occurrence{wall: d.main.start}, nil
+	}
+	if at.Scope != This && at.Scope != Following && at.Scope != All {
+		return nil, occurrence{}, ErrRepeats
+	}
+	occ, err := d.find(at.Occurrence)
+	if err != nil {
+		return nil, occurrence{}, err
+	}
+	if at.Scope == Following && !d.object().takesPlace(occ.wall) {
+		at.Scope = All
+	}
+	return d, occ, nil
 }
 
 // clock is a zone to write times in, with the name it has in the event: ""
@@ -166,6 +244,11 @@ func (c clock) write(property string, t time.Time, user *time.Location) string {
 		// which of the two is meant.
 		return property + ":" + utc(t)
 	}
+	return c.writeWall(property, wall)
+}
+
+// writeWall writes the property with what a clock in the zone shows.
+func (c clock) writeWall(property string, wall time.Time) string {
 	switch {
 	case c.id != "" && c.id != "UTC":
 		id := c.id
@@ -176,13 +259,17 @@ func (c clock) write(property string, t time.Time, user *time.Location) string {
 	case c.zone.floating():
 		return property + ":" + wall.Format(dateTimeLayout)
 	}
-	return property + ":" + utc(t)
+	return property + ":" + wall.Format(dateTimeLayout+"Z")
+}
+
+func writeDate(property string, day time.Time) string {
+	return property + ";VALUE=DATE:" + day.Format(dateLayout)
 }
 
 func utc(t time.Time) string { return t.UTC().Format(dateTimeLayout + "Z") }
 
-// change makes the change in the lines of an object with one event. start
-// and end are the zones for the new times.
+// change makes the change in the lines of an event, all but how it repeats.
+// start and end are the zones for the new times.
 func change(lines []string, ch Change, start, end clock, now time.Time) []string {
 	if s := ch.Title; s != nil {
 		lines = set(lines, "SUMMARY", textLine("SUMMARY", *s))
@@ -192,33 +279,41 @@ func change(lines []string, ch Change, start, end clock, now time.Time) []string
 	}
 	if s := ch.Description; s != nil {
 		lines = set(lines, "DESCRIPTION", textLine("DESCRIPTION", *s))
-		lines = set(lines, "X-ALT-DESC", "") // the same as HTML, from Outlook
+		lines = set(lines, "X-ALT-DESC") // the same as HTML, from Outlook
 	}
 	if tm := ch.Time; tm != nil {
-		begins, ends := "", ""
-		if tm.AllDay {
-			begins = "DTSTART;VALUE=DATE:" + tm.Start.Format(dateLayout)
-			ends = "DTEND;VALUE=DATE:" + tm.End.Format(dateLayout)
-		} else {
+		begins := writeDate("DTSTART", tm.Start)
+		if !tm.AllDay {
 			begins = start.write("DTSTART", tm.Start, tm.Zone)
-			if tm.End.After(tm.Start) { // else it has no length, and no end either
-				ends = end.write("DTEND", tm.End, tm.Zone)
-			}
-			for _, c := range []clock{start, end} {
-				lines = describe(lines, c, tm.Start, tm.End)
-			}
 		}
-		lines = set(lines, "DTSTART", begins)
-		lines = set(lines, "DTEND", ends)
-		lines = set(lines, "DURATION", "") // the other way to say the end
+		lines = setTimes(lines, begins, *tm, end)
 	}
-	lines = set(lines, "DTSTAMP", "DTSTAMP:"+utc(now))
-	return set(lines, "LAST-MODIFIED", "LAST-MODIFIED:"+utc(now))
+	return touch(lines, now)
 }
 
-// nextVersion counts the event's version up, by which programs that have it
-// know which of two is newer. None is version 0.
-func nextVersion(lines []string) []string {
+// setTimes writes the beginning, and the end of tm.
+func setTimes(lines []string, begins string, tm Time, end clock) []string {
+	ends := ""
+	if tm.AllDay {
+		ends = writeDate("DTEND", tm.End)
+	} else if tm.End.After(tm.Start) { // else it has no length, and no end either
+		ends = end.write("DTEND", tm.End, tm.Zone)
+	}
+	lines = set(lines, "DTSTART", begins)
+	lines = set(lines, "DTEND", ends)
+	return set(lines, "DURATION") // the other way to say the end
+}
+
+// touch says in an event that it was changed now. It counts its version up,
+// by which programs that have it know which of two is newer; none is version
+// 0.
+func touch(lines []string, now time.Time) []string {
+	lines = set(lines, "DTSTAMP", "DTSTAMP:"+utc(now))
+	lines = set(lines, "LAST-MODIFIED", "LAST-MODIFIED:"+utc(now))
+	return set(lines, "SEQUENCE", "SEQUENCE:"+strconv.Itoa(version(lines)+1))
+}
+
+func version(lines []string) int {
 	version := 0
 	for i := range eventLines(lines) {
 		if name(lines[i]) == "SEQUENCE" {
@@ -226,94 +321,17 @@ func nextVersion(lines []string) []string {
 			version, _ = strconv.Atoi(strings.TrimSpace(v))
 		}
 	}
-	return set(lines, "SEQUENCE", "SEQUENCE:"+strconv.Itoa(version+1))
+	return version
 }
 
-// describe puts a description of the zone (VTIMEZONE) that is right from
-// start to end into the object, in the place of one that may not be. RFC
-// 5545 wants one for every zone named. The programs that know the zone by
-// its name do without it, so what it says of other years does not matter.
-//
-// A zone we do not know by its name keeps the description it came with.
-func describe(lines []string, c clock, start, end time.Time) []string {
-	if c.zone.loc == nil || c.id == "" || c.id == "UTC" {
-		return lines
-	}
-	if first, last, ok := timezoneNamed(lines, c.id); ok {
-		lines = slices.Delete(slices.Clone(lines), first, last+1)
-	}
-	description := []string{"BEGIN:VTIMEZONE", "TZID:" + c.id}
-	var described time.Time
-	for i, t := range []time.Time{start, end} {
-		t = t.In(c.zone.loc)
-		began, _ := t.ZoneBounds()
-		if i > 0 && began.Equal(described) {
-			continue // the end is in the same half of the year
-		}
-		described = began
-		zoneName, to := t.Zone()
-		from := to
-		since := time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC)
-		if !began.IsZero() {
-			_, from = began.Add(-time.Second).Zone()
-			// By the clock that was right before it.
-			since = began.UTC().Add(time.Duration(from) * time.Second)
-		}
-		kind := "STANDARD"
-		if t.IsDST() {
-			kind = "DAYLIGHT"
-		}
-		description = append(description, "BEGIN:"+kind, "DTSTART:"+since.Format(dateTimeLayout),
-			"TZOFFSETFROM:"+formatOffset(from), "TZOFFSETTO:"+formatOffset(to), "TZNAME:"+zoneName, "END:"+kind)
-	}
-	description = append(description, "END:VTIMEZONE")
-	at := slices.IndexFunc(lines, func(l string) bool { return isLine(l, "BEGIN:VEVENT") })
-	return slices.Insert(slices.Clone(lines), at, description...)
-}
-
-// timezoneNamed returns the first and the last line of the description of
-// this zone.
-func timezoneNamed(lines []string, id string) (first, last int, ok bool) {
-	named := false
-	for i, line := range lines {
-		switch {
-		case isLine(line, "BEGIN:VTIMEZONE"):
-			first, named = i, false
-		case name(line) == "TZID":
-			_, v, _ := strings.Cut(line, ":")
-			named = strings.TrimSpace(v) == id
-		case isLine(line, "END:VTIMEZONE") && named:
-			return first, i, true
-		}
-	}
-	return 0, 0, false
-}
-
-// formatOffset writes seconds ahead of UTC as "+0100".
-func formatOffset(seconds int) string {
-	sign := '+'
-	if seconds < 0 {
-		sign, seconds = '-', -seconds
-	}
-	s := fmt.Sprintf("%c%02d%02d", sign, seconds/3600, seconds/60%60)
-	if seconds%60 != 0 {
-		s += fmt.Sprintf("%02d", seconds%60)
-	}
-	return s
-}
-
-// eventLines yields the numbers of the lines of the event itself, without
-// those of the reminders in it.
+// eventLines yields the numbers of the lines of an event (from BEGIN:VEVENT
+// to END:VEVENT) that are its own, and not of the reminders in it.
 func eventLines(lines []string) func(yield func(int) bool) {
 	return func(yield func(int) bool) {
-		in, depth := false, 0
+		depth := 0
 		for i, line := range lines {
 			switch {
-			case isLine(line, "BEGIN:VEVENT"):
-				in, depth = true, 0
-			case !in:
-			case isLine(line, "END:VEVENT"):
-				return
+			case isLine(line, "BEGIN:VEVENT"), isLine(line, "END:VEVENT"):
 			case name(line) == "BEGIN":
 				depth++
 			case name(line) == "END":
@@ -327,10 +345,10 @@ func eventLines(lines []string) func(yield func(int) bool) {
 	}
 }
 
-// set replaces a property of the event by the line, or adds it. With "" the
-// property goes away.
-func set(lines []string, property, line string) []string {
-	at := slices.IndexFunc(lines, func(l string) bool { return isLine(l, "BEGIN:VEVENT") }) + 1
+// set replaces a property of the event by the lines, or adds them. Without
+// one, or with "", the property goes away.
+func set(lines []string, property string, values ...string) []string {
+	at := 1 // after BEGIN:VEVENT
 	var old []int
 	for i := range eventLines(lines) {
 		at = i + 1 // a new one goes to the end
@@ -345,10 +363,8 @@ func set(lines []string, property, line string) []string {
 	for _, i := range slices.Backward(old) {
 		lines = slices.Delete(lines, i, i+1)
 	}
-	if line != "" {
-		lines = slices.Insert(lines, at, line)
-	}
-	return lines
+	values = slices.DeleteFunc(values, func(v string) bool { return v == "" })
+	return slices.Insert(lines, at, values...)
 }
 
 // textLine writes a property that is text, or "" for an empty one.

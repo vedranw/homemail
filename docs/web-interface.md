@@ -195,13 +195,30 @@ more than one), the place and a description. It begins with the day chosen
 above. When you move the beginning, the end moves along. How the dates and
 hours are written there is up to the browser and its language.
 
+**Repeat** makes it take place again every day, week, month or year, or every
+2, 3 or more of them; a weekly one on as many days of the week as you tick.
+It goes on without an end, until a day, or so many times. In a month without
+the day, such as the 31st, there is none.
+
 An opened event has **Edit** and **Delete**. Both change the account's own
 calendar, so your phone and Google Calendar show it too. If the event was
 changed elsewhere in the meantime, nothing is overwritten: the panel shows it
-as it is now, and you can open it again. An event that repeats or has guests
-says that it cannot be changed here yet, one in a calendar you can only read,
-such as holidays, has no buttons. An event cannot be moved to another
-calendar here.
+as it is now, and you can open it again. An event with guests says that it
+cannot be changed here yet, one in a calendar you can only read, such as
+holidays, has no buttons. An event cannot be moved to another calendar here.
+
+For an event that repeats, both ask how much of it you mean:
+
+- **Only this event**: the others stay as they are.
+- **This event and all that follow**: what was before stays.
+- **All of them, also those in the past**: with a new day or hour, all move
+  by as much. What you once changed in a single one stays, except in the one
+  you opened.
+
+How it repeats can only be changed for the last two. An event made elsewhere
+may repeat by a rule the form does not know, such as "the last Friday of the
+month": it stays as it is, unless you choose another. Such an event can be
+moved to another hour, but to another day only one at a time.
 
 The calendar is copied after every sync of the mail, so what you change in
 Google Calendar shows here within minutes, also while the panel is open. How

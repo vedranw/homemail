@@ -698,6 +698,33 @@
         <input id="event-end-date" data-testid="event-end-date" type="date" min="1900-01-01" max="2999-12-31" aria-labelledby="event-end-label" required>
         <input id="event-end-time" data-testid="event-end-time" type="time" aria-labelledby="event-end-label" required>
       </div>
+      <div class="event-repeat">
+        <label class="field"><span data-i18n="event.repeat">Repeat</span>
+          <select id="event-repeat" data-testid="event-repeat">
+            <option value="never" data-i18n="event.repeat.never">Does not repeat</option>
+            <option value="daily" data-i18n="event.repeat.daily">Every day</option>
+            <option value="weekly" data-i18n="event.repeat.weekly">Every week</option>
+            <option value="monthly" data-i18n="event.repeat.monthly">Every month</option>
+            <option value="yearly" data-i18n="event.repeat.yearly">Every year</option>
+            <!-- Only for an event that has such a rule already. -->
+            <option value="other" data-i18n="event.repeat.other">By a rule of its own</option>
+          </select>
+        </label>
+        <div id="event-repeat-more" class="event-repeat-more" hidden>
+          <!-- "Every 2 weeks", the number a field. -->
+          <p id="event-every"></p>
+          <div id="event-days" class="period" role="group" aria-label="Days of the week" data-i18n-label="event.days"></div>
+          <div class="event-ends">
+            <select id="event-ends" data-testid="event-ends" aria-label="Ends" data-i18n-label="event.ends">
+              <option value="never" data-i18n="event.ends.never">Without an end</option>
+              <option value="until" data-i18n="event.ends.until">Until a day</option>
+              <option value="count" data-i18n="event.ends.count">So many times</option>
+            </select>
+            <input id="event-until" data-testid="event-until" type="date" min="1900-01-01" max="2999-12-31" aria-label="Until a day" data-i18n-label="event.ends.until" required>
+            <input id="event-count" data-testid="event-count" type="number" min="1" max="999" aria-label="So many times" data-i18n-label="event.ends.count" required>
+          </div>
+        </div>
+      </div>
       <!-- Only for a new event, and with more than one calendar. -->
       <label id="event-calendar-field" class="field"><span data-i18n="calendar.title">Calendar</span>
         <select id="event-calendar" data-testid="event-calendar"></select>
@@ -778,6 +805,26 @@
       <button id="blocked-add" type="submit" data-testid="blocked-add-button"><svg class="icon" aria-hidden="true"><use href="#i-block"/></svg><span data-i18n="block.block">Block</span></button>
     </div>
     <p id="blocked-error" data-testid="blocked-error" class="form-error" role="alert" hidden></p>
+  </form>
+</dialog>
+
+<!-- How much of a repeating event to change or delete. -->
+<dialog id="scope" data-testid="scope-dialog" class="modal modal-small" aria-labelledby="scope-title">
+  <form method="dialog">
+    <div class="modal-head">
+      <h2 id="scope-title" data-testid="scope-title"></h2>
+      <button class="modal-close" type="submit" value="cancel" data-testid="scope-close-button" aria-label="Close" data-i18n-label="wizard.close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <p id="scope-text" data-testid="scope-text" class="ask-text"></p>
+    <div class="scope-choices">
+      <label id="scope-this-choice"><input type="radio" name="scope" value="this" data-testid="scope-this"><span data-i18n="scope.this">Only this event</span></label>
+      <label><input type="radio" name="scope" value="following" data-testid="scope-following"><span data-i18n="scope.following">This event and all that follow</span></label>
+      <label><input type="radio" name="scope" value="all" data-testid="scope-all"><span data-i18n="scope.all">All of them, also those in the past</span></label>
+    </div>
+    <div class="modal-actions">
+      <button data-testid="scope-cancel-button" type="submit" value="cancel"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="dialog.cancel">Cancel</span></button>
+      <button id="scope-ok" data-testid="scope-ok-button" class="primary" type="submit" value="ok">OK</button>
+    </div>
   </form>
 </dialog>
 

@@ -48,13 +48,22 @@ type Writer struct {
 
 // Create puts a new event into the calendar.
 func (w *Writer) Create(ctx context.Context, c store.Calendar, ch Change) error {
-	uid, ics := NewEvent(ch, time.Now())
-	href, err := w.Server.Create(ctx, c.URL, uid+".ics", ics)
+	uid, ics, err := NewEvent(ch, time.Now())
+	if err != nil {
+		return err
+	}
+	_, err = w.create(ctx, c, uid, ics)
+	return err
+}
+
+// create puts the event into the calendar and returns where it is.
+func (w *Writer) create(ctx context.Context, c store.Calendar, uid string, ics []byte) (href string, err error) {
+	href, err = w.Server.Create(ctx, c.URL, uid+".ics", ics)
 	if err != nil {
 		if !answered(err) {
 			w.Changed()
 		}
-		return err
+		return "", err
 	}
 	defer w.Changed()
 	// If this fails, the sync brings the event, from wherever the server
@@ -62,15 +71,39 @@ func (w *Writer) Create(ctx context.Context, c store.Calendar, ch Change) error 
 	if err := w.refresh(ctx, c, href); err != nil {
 		w.Log.Warn("a new event is on the calendar server, but not here yet", "calendar", c.ID, "err", err)
 	}
-	return nil
+	return href, nil
 }
 
-// Change changes the event. Its errors include those of Edit.
-func (w *Writer) Change(ctx context.Context, c store.Calendar, e store.CalendarEvent, ch Change) error {
-	ics, err := Edit(e.ICS, ch, time.Now())
+// Change changes the event, or some of its occurrences. Its errors include
+// those of Edit.
+func (w *Writer) Change(ctx context.Context, c store.Calendar, e store.CalendarEvent, at Target, ch Change) error {
+	edited, err := Edit(e.ICS, at, ch, time.Now())
 	if err != nil {
 		return err
 	}
+	if edited.Rest == nil {
+		return w.update(ctx, c, e, edited.ICS)
+	}
+	// Two events now. The new one comes first: if something goes wrong in
+	// between, some days are there twice, and none is lost.
+	href, err := w.create(ctx, c, edited.RestUID, edited.Rest)
+	if err != nil {
+		return err
+	}
+	err = w.update(ctx, c, e, edited.ICS)
+	if err != nil && refused(err) {
+		// The old event still has all its days, so the new one goes again.
+		if undo := w.Server.Delete(ctx, c.URL, caldav.Ref{Href: href}); undo != nil {
+			w.Log.Error("a repeating event could not be split, and some of its days are there twice", "calendar", c.ID, "err", undo)
+		} else if _, undo := w.Copy.DeleteEvents(ctx, c.ID, []string{href}); undo != nil {
+			w.Log.Error("delete the copy of an event", "calendar", c.ID, "err", undo)
+		}
+	}
+	return err
+}
+
+// update puts the changed event in the place of e.
+func (w *Writer) update(ctx context.Context, c store.Calendar, e store.CalendarEvent, ics []byte) error {
 	if err := w.Server.Update(ctx, c.URL, caldav.Ref{Href: e.Href, ETag: e.ETag}, ics); err != nil {
 		return w.outdated(ctx, c, e, err)
 	}
@@ -86,10 +119,15 @@ func (w *Writer) Change(ctx context.Context, c store.Calendar, e store.CalendarE
 	return nil
 }
 
-// Delete deletes the event. Its errors include those of Edit.
-func (w *Writer) Delete(ctx context.Context, c store.Calendar, e store.CalendarEvent) error {
-	if err := Editable(e.ICS); err != nil {
+// Delete deletes the event, or some of its occurrences. Its errors include
+// those of Edit.
+func (w *Writer) Delete(ctx context.Context, c store.Calendar, e store.CalendarEvent, at Target) error {
+	left, err := Remove(e.ICS, at, time.Now())
+	if err != nil {
 		return err
+	}
+	if left != nil {
+		return w.update(ctx, c, e, left)
 	}
 	if err := w.Server.Delete(ctx, c.URL, caldav.Ref{Href: e.Href, ETag: e.ETag}); err != nil {
 		return w.outdated(ctx, c, e, err)
@@ -104,7 +142,7 @@ func (w *Writer) Delete(ctx context.Context, c store.Calendar, e store.CalendarE
 // outdated brings the copy of an event up to date if err says that it is
 // not. It returns err.
 func (w *Writer) outdated(ctx context.Context, c store.Calendar, e store.CalendarEvent, err error) error {
-	if !errors.Is(err, caldav.ErrChanged) && !errors.Is(err, caldav.ErrGone) {
+	if !outOfDate(err) {
 		if !answered(err) {
 			w.Changed()
 		}
@@ -119,6 +157,14 @@ func (w *Writer) outdated(ctx context.Context, c store.Calendar, e store.Calenda
 	}
 	return err
 }
+
+// outOfDate says whether the server has another version of the event, or none.
+func outOfDate(err error) bool {
+	return errors.Is(err, caldav.ErrChanged) || errors.Is(err, caldav.ErrGone)
+}
+
+// refused says whether a change was certainly not made.
+func refused(err error) bool { return answered(err) || outOfDate(err) }
 
 // answered says whether the server said no. Otherwise the connection broke,
 // maybe after the server had made the change.

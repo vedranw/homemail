@@ -124,9 +124,21 @@ change a sync looks for others.
 In the event itself only the lines that change are rewritten. Its reminders,
 the link of a video call and whatever else HomeMail does not know stay as they
 were, and a changed time stays in the time zone the event was made in. Events
-that repeat, and those with guests, are refused: the first need more
-questions (this day, or all of them?), and for the second the calendar server
-would write to every guest.
+with guests are refused: the calendar server would write to every guest.
+
+**A change to an event that repeats** says how much of it is meant. The event
+is one object on the server, a rule (`RRULE`) with its exceptions:
+
+- *Only this one* adds an exception: the day with its changes
+  (`RECURRENCE-ID`), or, when deleted, a day left out (`EXDATE`).
+- *This and all that follow* makes two events of it. A new one with an
+  identifier of its own takes the rest, and the rule of the old one ends
+  before it. The new one is made first: if the server then refuses the change
+  of the old one, the new one is deleted again; if it does not answer, both
+  stay, so at worst there is something twice, never nothing.
+- *All* moves the rule and its exceptions by the same number of days and
+  hours. A rule such as "the last Friday" cannot be moved to another day, and
+  is refused rather than guessed.
 
 **Repeats are counted when asked for.** An event is stored as the server sent
 it (iCalendar), with the first and the last moment it takes; a birthday that

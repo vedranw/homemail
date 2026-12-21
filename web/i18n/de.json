@@ -568,12 +568,51 @@
   "event.deleted": "Termin gelöscht.",
   "error.event_not_found": "Diesen Termin gibt es nicht mehr.",
   "error.event_changed": "Der Termin wurde inzwischen anderswo geändert. Der Kalender zeigt ihn, wie er jetzt ist; öffnen Sie ihn erneut, um ihn zu ändern.",
-  "error.event_repeats": "Wiederkehrende Termine können hier noch nicht geändert werden.",
+  "error.event_repeats": "Dieser Termin wiederholt sich. Öffnen Sie ihn erneut und wählen Sie, welche davon geändert werden.",
   "error.event_guests": "Termine mit Gästen können hier noch nicht geändert werden.",
   "error.event_not_editable": "Dieser Termin kann hier nicht geändert werden.",
   "error.event_ends_before": "Der Termin muss nach seinem Beginn enden.",
   "error.calendar_not_found": "Diesen Kalender gibt es nicht mehr.",
   "error.calendar_read_only": "Dieser Kalender kann nur gelesen werden.",
   "error.calendar_refused": "Der Kalenderserver hat die Änderung abgelehnt.",
-  "error.calendar_no_answer": "Der Kalenderserver hat nicht geantwortet. Sehen Sie im Kalender nach, ob die Änderung gemacht wurde, bevor Sie es erneut versuchen."
+  "error.calendar_no_answer": "Der Kalenderserver hat nicht geantwortet. Sehen Sie im Kalender nach, ob die Änderung gemacht wurde, bevor Sie es erneut versuchen.",
+  "event.repeat": "Wiederholung",
+  "event.repeat.never": "Wiederholt sich nicht",
+  "event.repeat.daily": "Jeden Tag",
+  "event.repeat.weekly": "Jede Woche",
+  "event.repeat.monthly": "Jeden Monat",
+  "event.repeat.yearly": "Jedes Jahr",
+  "event.repeat.other": "Nach einer eigenen Regel",
+  "event.every.daily": {
+    "one": "Alle {n} Tag",
+    "other": "Alle {n} Tage"
+  },
+  "event.every.weekly": {
+    "one": "Alle {n} Woche",
+    "other": "Alle {n} Wochen"
+  },
+  "event.every.monthly": {
+    "one": "Alle {n} Monat",
+    "other": "Alle {n} Monate"
+  },
+  "event.every.yearly": {
+    "one": "Alle {n} Jahr",
+    "other": "Alle {n} Jahre"
+  },
+  "event.interval": "Wie oft",
+  "event.days": "Wochentage",
+  "event.ends.never": "Ohne Ende",
+  "event.ends.until": "Bis zu einem Tag",
+  "event.ends.count": "So viele Male",
+  "event.until": "bis {date}",
+  "event.times": {
+    "one": "{n} Mal",
+    "other": "{n} Mal"
+  },
+  "scope.saveTitle": "Wiederkehrenden Termin ändern",
+  "scope.this": "Nur diesen Termin",
+  "scope.following": "Diesen und alle folgenden",
+  "scope.all": "Alle, auch die vergangenen",
+  "error.event_rule": "Dieser Termin wiederholt sich nach einer Regel, die hier nicht auf einen anderen Tag verschoben werden kann. Ändern Sie nur diesen einen, oder wählen Sie eine andere Wiederholung.",
+  "error.event_never": "Mit diesem Ende würde der Termin nie stattfinden."
 }

@@ -577,12 +577,51 @@
   "event.deleted": "Événement supprimé.",
   "error.event_not_found": "Cet événement n'existe plus.",
   "error.event_changed": "L'événement a été modifié ailleurs entre-temps. Le calendrier le montre tel qu'il est maintenant ; ouvrez-le à nouveau pour le modifier.",
-  "error.event_repeats": "Les événements qui se répètent ne peuvent pas encore être modifiés ici.",
+  "error.event_repeats": "Cet événement se répète. Ouvrez-le à nouveau et choisissez lesquels modifier.",
   "error.event_guests": "Les événements avec des invités ne peuvent pas encore être modifiés ici.",
   "error.event_not_editable": "Cet événement ne peut pas être modifié ici.",
   "error.event_ends_before": "L'événement doit se terminer après son début.",
   "error.calendar_not_found": "Ce calendrier n'existe plus.",
   "error.calendar_read_only": "Ce calendrier est en lecture seule.",
   "error.calendar_refused": "Le serveur de calendrier a refusé la modification.",
-  "error.calendar_no_answer": "Le serveur de calendrier n'a pas répondu. Vérifiez dans le calendrier si la modification a été faite avant de réessayer."
+  "error.calendar_no_answer": "Le serveur de calendrier n'a pas répondu. Vérifiez dans le calendrier si la modification a été faite avant de réessayer.",
+  "event.repeat": "Répétition",
+  "event.repeat.never": "Ne se répète pas",
+  "event.repeat.daily": "Chaque jour",
+  "event.repeat.weekly": "Chaque semaine",
+  "event.repeat.monthly": "Chaque mois",
+  "event.repeat.yearly": "Chaque année",
+  "event.repeat.other": "Selon sa propre règle",
+  "event.every.daily": {
+    "one": "Tous les {n} jour",
+    "other": "Tous les {n} jours"
+  },
+  "event.every.weekly": {
+    "one": "Toutes les {n} semaine",
+    "other": "Toutes les {n} semaines"
+  },
+  "event.every.monthly": {
+    "one": "Tous les {n} mois",
+    "other": "Tous les {n} mois"
+  },
+  "event.every.yearly": {
+    "one": "Tous les {n} an",
+    "other": "Tous les {n} ans"
+  },
+  "event.interval": "À quelle fréquence",
+  "event.days": "Jours de la semaine",
+  "event.ends.never": "Sans fin",
+  "event.ends.until": "Jusqu'à un jour",
+  "event.ends.count": "Tant de fois",
+  "event.until": "jusqu'au {date}",
+  "event.times": {
+    "one": "{n} fois",
+    "other": "{n} fois"
+  },
+  "scope.saveTitle": "Modifier un événement qui se répète",
+  "scope.this": "Seulement cet événement",
+  "scope.following": "Cet événement et tous les suivants",
+  "scope.all": "Tous, aussi ceux du passé",
+  "error.event_rule": "Cet événement se répète selon une règle qui ne peut pas être déplacée à un autre jour ici. Modifiez seulement celui-ci, ou choisissez une autre répétition.",
+  "error.event_never": "Avec cette fin, l'événement n'aurait jamais lieu."
 }

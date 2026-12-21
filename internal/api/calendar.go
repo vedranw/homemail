@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -67,9 +68,75 @@ type occurrenceDTO struct {
 	Repeats   bool   `json:"repeats"`
 	Guests    bool   `json:"guests"` // others are invited, or the user is
 	Tentative bool   `json:"tentative"`
+	// Occurrence says which of a repeating event this is, for a change of
+	// it; "" for an event that does not repeat, which has no Repeat either.
+	Occurrence string     `json:"occurrence"`
+	Repeat     *repeatDTO `json:"repeat"`
 	// Version changes whenever the event does. A change of the event that
 	// names it is refused if there is another by then.
 	Version string `json:"version"`
+}
+
+// repeatDTO is how an event repeats, as GET gives it and a change takes it.
+type repeatDTO struct {
+	// daily, weekly, monthly or yearly. In a change also never, and from GET
+	// also other, for a rule that this cannot say, such as the last Friday
+	// of the month; the rest is empty then.
+	Freq     string   `json:"freq"`
+	Interval int      `json:"interval,omitempty"` // every so many of them
+	Days     []string `json:"days,omitempty"`     // MO, TU, ... if weekly
+	// When it ends, one of the two, or neither.
+	Until string `json:"until,omitempty"` // the last day, such as 2027-06-30
+	Count int    `json:"count,omitempty"` // after so many times
+}
+
+// weekdays are the days as repeatDTO names them, by time.Weekday.
+var weekdays = []string{"SU", "MO", "TU", "WE", "TH", "FR", "SA"}
+
+func toRepeatDTO(r *calendar.Repeat) *repeatDTO {
+	if r == nil {
+		return nil
+	}
+	dto := &repeatDTO{Freq: string(r.Freq), Interval: r.Interval, Count: r.Count}
+	for _, d := range r.Days {
+		dto.Days = append(dto.Days, weekdays[d])
+	}
+	if !r.Until.IsZero() {
+		dto.Until = r.Until.Format(time.DateOnly)
+	}
+	return dto
+}
+
+// maxRepeat bounds the interval and the number of repeats of a new rule.
+const maxRepeat = 999
+
+// repeat reads it for a change. ok is false if it makes no sense.
+func (dto *repeatDTO) repeat() (r *calendar.Repeat, ok bool) {
+	if dto == nil {
+		return nil, true
+	}
+	r = &calendar.Repeat{Freq: calendar.Freq(dto.Freq), Interval: dto.Interval, Count: dto.Count}
+	switch r.Freq {
+	case calendar.Never:
+		return r, dto.Interval == 0 && dto.Days == nil && dto.Until == "" && dto.Count == 0
+	case calendar.Daily, calendar.Weekly, calendar.Monthly, calendar.Yearly:
+	default:
+		return nil, false
+	}
+	for _, name := range dto.Days {
+		day := slices.Index(weekdays, name)
+		if day < 0 || r.Freq != calendar.Weekly {
+			return nil, false
+		}
+		r.Days = append(r.Days, time.Weekday(day))
+	}
+	if dto.Until != "" {
+		var err error
+		if r.Until, err = time.Parse(time.DateOnly, dto.Until); err != nil || dto.Count != 0 {
+			return nil, false
+		}
+	}
+	return r, dto.Interval >= 0 && dto.Interval <= maxRepeat && dto.Count >= 0 && dto.Count <= maxRepeat
 }
 
 // listEvents answers GET /api/calendar/events?from=2026-12-01&to=2027-01-01
@@ -110,7 +177,7 @@ func (h *handler) listEvents(c *gin.Context) {
 			Title: o.Title, Description: o.Description, Location: o.Location,
 			Start: o.Start.Format(layout), End: o.End.Format(layout),
 			AllDay: o.AllDay, Repeats: o.Repeats, Guests: o.Guests, Tentative: o.Tentative,
-			Version: o.Version,
+			Occurrence: o.ID, Repeat: toRepeatDTO(o.Repeat), Version: o.Version,
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"events": dtos})
@@ -125,8 +192,8 @@ const calendarTimeout = 45 * time.Second
 // caldav.ErrChanged and caldav.ErrGone.
 type Calendar interface {
 	Create(ctx context.Context, c store.Calendar, ch calendar.Change) error
-	Change(ctx context.Context, c store.Calendar, e store.CalendarEvent, ch calendar.Change) error
-	Delete(ctx context.Context, c store.Calendar, e store.CalendarEvent) error
+	Change(ctx context.Context, c store.Calendar, e store.CalendarEvent, at calendar.Target, ch calendar.Change) error
+	Delete(ctx context.Context, c store.Calendar, e store.CalendarEvent, at calendar.Target) error
 }
 
 var _ Calendar = (*calendar.Writer)(nil)
@@ -146,13 +213,23 @@ type eventRequest struct {
 	AllDay bool   `json:"all_day"`
 	// TZ is where the user is. The event stays at the same hour there,
 	// also if summer time should one day begin on another date.
-	TZ      string `json:"tz"`
-	Version string `json:"version"` // of the event to change, as GET gave it
+	TZ     string     `json:"tz"`
+	Repeat *repeatDTO `json:"repeat"`
+
+	// Which event, as GET gave it, and for one that repeats, how much of it.
+	Version    string `json:"version"`
+	Occurrence string `json:"occurrence"`
+	Scope      string `json:"scope"` // this, following or all
 }
 
 // change reads what to change. On failure it has answered.
 func (r eventRequest) change(c *gin.Context) (calendar.Change, bool) {
-	ch := calendar.Change{Title: r.Title, Description: r.Description, Location: r.Location}
+	repeat, ok := r.Repeat.repeat()
+	if !ok {
+		abortWithError(c, http.StatusBadRequest, `repeat must be such as {"freq": "weekly", "interval": 2, "days": ["MO", "TH"], "until": "2027-06-30"}`)
+		return calendar.Change{}, false
+	}
+	ch := calendar.Change{Title: r.Title, Description: r.Description, Location: r.Location, Repeat: repeat}
 	if r.Start == "" && r.End == "" && !r.AllDay {
 		return ch, true
 	}
@@ -193,6 +270,9 @@ func (h *handler) createEvent(c *gin.Context) {
 		abortWithError(c, http.StatusBadRequest, "a new event needs start and end")
 		return
 	}
+	if ch.Repeat != nil && ch.Repeat.Freq == calendar.Never {
+		ch.Repeat = nil
+	}
 	cal, err := h.db.GetCalendar(c.Request.Context(), req.Calendar)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		h.internalError(c, "get calendar", err)
@@ -232,19 +312,43 @@ func (h *handler) updateEvent(c *gin.Context) {
 		return
 	}
 	if ch == (calendar.Change{}) {
-		abortWithError(c, http.StatusBadRequest, "nothing to change: give title, description, location, or start and end")
+		abortWithError(c, http.StatusBadRequest, "nothing to change: give title, description, location, start and end, or repeat")
+		return
+	}
+	at, ok := target(c, req.Occurrence, req.Scope)
+	if !ok {
+		return
+	}
+	if at.Scope == calendar.This && ch.Repeat != nil {
+		abortWithError(c, http.StatusBadRequest, "one occurrence alone cannot repeat")
 		return
 	}
 	h.changeEvent(c, req.Version, "change event", func(ctx context.Context, a *Account, cal store.Calendar, e store.CalendarEvent) error {
-		return a.Calendar.Change(ctx, cal, e, ch)
+		return a.Calendar.Change(ctx, cal, e, at, ch)
 	})
 }
 
-// deleteEvent answers DELETE /api/calendar/events/:id, with ?version= as
-// PATCH has it.
+// target reads how much of a repeating event is meant. On failure it has
+// answered.
+func target(c *gin.Context, occurrence, scope string) (calendar.Target, bool) {
+	at := calendar.Target{Occurrence: occurrence, Scope: calendar.Scope(scope)}
+	switch at.Scope {
+	case "", calendar.This, calendar.Following, calendar.All:
+		return at, true
+	}
+	abortWithError(c, http.StatusBadRequest, "scope must be this, following or all")
+	return at, false
+}
+
+// deleteEvent answers DELETE /api/calendar/events/:id, with ?version=,
+// ?occurrence= and ?scope= as PATCH has them.
 func (h *handler) deleteEvent(c *gin.Context) {
+	at, ok := target(c, c.Query("occurrence"), c.Query("scope"))
+	if !ok {
+		return
+	}
 	h.changeEvent(c, c.Query("version"), "delete event", func(ctx context.Context, a *Account, cal store.Calendar, e store.CalendarEvent) error {
-		return a.Calendar.Delete(ctx, cal, e)
+		return a.Calendar.Delete(ctx, cal, e, at)
 	})
 }
 
@@ -297,12 +401,16 @@ func canWrite(c *gin.Context, a *Account, cal store.Calendar) bool {
 func (h *handler) calendarError(c *gin.Context, doing string, err error) {
 	var refused *caldav.StatusError
 	switch {
-	case errors.Is(err, caldav.ErrGone):
+	case errors.Is(err, caldav.ErrGone), errors.Is(err, calendar.ErrOccurrence):
 		abortWithCode(c, http.StatusNotFound, "event_not_found", "event not found", nil)
 	case errors.Is(err, caldav.ErrChanged):
 		abortWithCode(c, http.StatusConflict, "event_changed", "the event was changed elsewhere in the meantime", nil)
 	case errors.Is(err, calendar.ErrRepeats):
 		abortWithCode(c, http.StatusConflict, "event_repeats", err.Error(), nil)
+	case errors.Is(err, calendar.ErrRule):
+		abortWithCode(c, http.StatusConflict, "event_rule", err.Error(), nil)
+	case errors.Is(err, calendar.ErrNever):
+		abortWithCode(c, http.StatusBadRequest, "event_never", err.Error(), nil)
 	case errors.Is(err, calendar.ErrGuests):
 		abortWithCode(c, http.StatusConflict, "event_guests", err.Error(), nil)
 	case errors.Is(err, calendar.ErrNotEditable):

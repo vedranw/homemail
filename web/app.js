@@ -2832,6 +2832,7 @@ const calMonthFormat = new Intl.DateTimeFormat(dateLocale(), { month: "long", ye
 const calMonthName = new Intl.DateTimeFormat(dateLocale(), { month: "long" });
 const calMonthShort = new Intl.DateTimeFormat(dateLocale(), { month: "short" });
 const calWeekday = new Intl.DateTimeFormat(dateLocale(), { weekday: "short" });
+const calWeekdayLong = new Intl.DateTimeFormat(dateLocale(), { weekday: "long" });
 const calWeekdayNarrow = new Intl.DateTimeFormat(dateLocale(), { weekday: "narrow" });
 const calDayFormat = new Intl.DateTimeFormat(dateLocale(), { weekday: "long", day: "numeric", month: "long" });
 const calFullFormat = new Intl.DateTimeFormat(dateLocale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -3213,6 +3214,7 @@ function eventItem(e, day, opened) {
       "div",
       { class: "calendar-more" },
       el("p", {}, eventWhen(e)),
+      e.repeats ? el("p", { class: "muted", "data-testid": "event-repeats" }, icon("sync"), repeatText(e.repeat)) : "",
       e.location ? el("p", {}, ...withLinks(e.location)) : "",
       about ? el("p", { class: "calendar-about" }, ...withLinks(about)) : "",
       el("p", { class: "muted" }, el("span", { class: "calendar-dot" }), name),
@@ -3222,13 +3224,42 @@ function eventItem(e, day, opened) {
   return calendarColor(item, e.calendar);
 }
 
+// repeatText says how an event repeats: "Every 2 weeks, Mon and Thu, until
+// Jan 31, 2027".
+function repeatText(repeat) {
+  if (!repeat || repeat.freq === "other") {
+    return t("calendar.repeats");
+  }
+  const parts = [repeat.interval > 1 ? t(`event.every.${repeat.freq}`, { n: repeat.interval }) : t(`event.repeat.${repeat.freq}`)];
+  if (repeat.days) {
+    parts.push(new Intl.ListFormat(dateLocale()).format(repeat.days.map((day) => weekdayName(day, calWeekday))));
+  }
+  if (repeat.until) {
+    parts.push(t("event.until", { date: calRangeFormat.format(dayOfKey(repeat.until)) }));
+  } else if (repeat.count) {
+    parts.push(t("event.times", { n: repeat.count }));
+  }
+  return parts.join(", ");
+}
+
+// The days of the week as the API names them, from Monday on.
+const weekdayKeys = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"];
+
+function weekdayName(key, format) {
+  return format.format(new Date(2024, 0, 1 + weekdayKeys.indexOf(key))); // that was a Monday
+}
+
+function weekdayOf(date) {
+  return weekdayKeys[(date.getDay() + 6) % 7];
+}
+
 // eventActions is what can be done with an event, or why nothing can.
 function eventActions(e, key) {
   if (!writableCalendars().some((c) => c.id === e.calendar)) {
     return []; // holidays, or somebody else's
   }
-  if (e.repeats || e.guests) {
-    return [el("p", { class: "muted", "data-testid": "event-locked" }, t(e.repeats ? "error.event_repeats" : "error.event_guests"))];
+  if (e.guests) {
+    return [el("p", { class: "muted", "data-testid": "event-locked" }, t("error.event_guests"))];
   }
   return [
     el(
@@ -3440,8 +3471,10 @@ $("calendar").addEventListener("keydown", (event) => {
 // --- A new event, or one to change --------------------------------------------
 
 // What the event dialog was last opened for: event, null for a new one;
-// before, the form as it was opened, to send only what changed; and start,
-// the beginning last put in, by which the end moves along.
+// before, the form as it was opened, to send only what changed; start, the
+// beginning last put in, by which the end moves along; and repeat, whether
+// the user has touched how it repeats. If not, the days of the week move
+// along with the beginning, here and on the server.
 let eventEdit = null;
 
 function writableCalendars() {
@@ -3473,6 +3506,7 @@ function openEventDialog(e = null) {
     $("event-end-time").value = "10:00";
   }
   showEventTimes();
+  putRepeat(e?.repeat ?? null, start);
 
   const calendars = writableCalendars();
   const severalAccounts = new Set(calendars.map((c) => c.account)).size > 1;
@@ -3489,10 +3523,91 @@ function openEventDialog(e = null) {
 
   $("event-error").hidden = true;
   $("event-fields").disabled = false;
-  eventEdit = { event: e, before: eventForm(), start: eventMoment("start") };
+  eventEdit = { event: e, before: eventForm(), start: eventMoment("start"), repeat: false };
   $("event-dialog").showModal();
   $("event-title").focus();
 }
+
+// The seven days of a weekly event, to tick.
+$("event-days").replaceChildren(
+  ...weekdayKeys.map((key) =>
+    el(
+      "label",
+      { title: weekdayName(key, calWeekdayLong) },
+      el("input", { type: "checkbox", value: key, ariaLabel: weekdayName(key, calWeekdayLong), "data-testid": `event-day-${key.toLowerCase()}` }),
+      weekdayName(key, calWeekday),
+    ),
+  ),
+);
+const eventInterval = el("input", { type: "number", min: "1", max: "999", required: true, ariaLabel: t("event.interval"), "data-testid": "event-interval" });
+
+function eventDays() {
+  return [...$("event-days").querySelectorAll("input")];
+}
+
+// putRepeat puts how an event repeats into the form; null is not at all.
+function putRepeat(repeat, start) {
+  const select = $("event-repeat");
+  select.querySelector('[value="other"]').hidden = repeat?.freq !== "other";
+  select.value = repeat?.freq ?? "never";
+  eventInterval.value = String(repeat?.interval ?? 1);
+  const days = repeat?.days ?? [weekdayOf(start)];
+  for (const box of eventDays()) {
+    box.checked = days.includes(box.value);
+  }
+  $("event-ends").value = repeat?.until ? "until" : repeat?.count ? "count" : "never";
+  $("event-until").value = repeat?.until ?? dayKey(new Date(start.getFullYear(), start.getMonth() + 3, start.getDate()));
+  $("event-count").value = String(repeat?.count ?? 10);
+  showRepeat();
+}
+
+// showRepeat shows the fields that belong to what is chosen. The others are
+// disabled, so they need not be right.
+function showRepeat() {
+  const freq = $("event-repeat").value;
+  const more = !["never", "other"].includes(freq);
+  $("event-repeat-more").hidden = !more;
+  if (more) {
+    $("event-every").replaceChildren(...tNodes(`event.every.${freq}`, { n: eventInterval }, Number(eventInterval.value) || 1));
+  }
+  eventInterval.disabled = !more;
+  $("event-days").hidden = freq !== "weekly";
+  for (const [field, ends] of [[$("event-until"), "until"], [$("event-count"), "count"]]) {
+    field.hidden = $("event-ends").value !== ends;
+    field.disabled = !more || field.hidden;
+  }
+}
+
+// repeatForm is how the event repeats by the form, as the API takes it.
+function repeatForm() {
+  const freq = $("event-repeat").value;
+  if (["never", "other"].includes(freq)) {
+    return { freq };
+  }
+  const repeat = { freq, interval: Number(eventInterval.value) };
+  if (freq === "weekly") {
+    repeat.days = eventDays().filter((box) => box.checked).map((box) => box.value);
+  }
+  if ($("event-ends").value === "until") {
+    repeat.until = $("event-until").value;
+  } else if ($("event-ends").value === "count") {
+    repeat.count = Number($("event-count").value);
+  }
+  return repeat;
+}
+
+$("event-repeat").closest(".event-repeat").addEventListener("change", (event) => {
+  eventEdit.repeat = true;
+  if (event.target === eventInterval) {
+    const typing = document.activeElement === eventInterval;
+    showRepeat(); // "week" or "weeks"
+    if (typing) {
+      eventInterval.focus();
+    }
+    return;
+  }
+  showRepeat();
+});
 
 function putEventTime(which, date) {
   document.getElementById(`event-${which}-date`).value = dayKey(date);
@@ -3536,6 +3651,7 @@ function eventForm() {
     all_day: allDay,
     start: text(start),
     end: text(allDay && end ? addDays(end, 1) : end),
+    repeat: repeatForm(),
   };
 }
 
@@ -3547,7 +3663,15 @@ function moveEventEnd() {
     return;
   }
   const by = start - eventEdit.start;
+  const days = Math.round((startOfDay(start) - startOfDay(eventEdit.start)) / 86400000);
   eventEdit.start = start;
+  if (!eventEdit.repeat && days !== 0) {
+    const boxes = eventDays();
+    const ticked = boxes.map((box) => box.checked);
+    boxes.forEach((box, i) => {
+      box.checked = ticked[(((i - days) % 7) + 7) % 7];
+    });
+  }
   if ($("event-all-day").checked) {
     // By days, since one of them may have 23 hours or 25.
     $("event-end-date").value = dayKey(addDays(end, Math.round(by / 86400000)));
@@ -3592,9 +3716,20 @@ $("event-form").addEventListener("submit", async (submit) => {
   if (!event || form.start !== before.start || form.end !== before.end || form.all_day !== before.all_day) {
     Object.assign(body, { start: form.start, end: form.end, all_day: form.all_day, tz: timeZone });
   }
+  if (event ? edit.repeat && JSON.stringify(form.repeat) !== JSON.stringify(before.repeat) : form.repeat.freq !== "never") {
+    body.repeat = form.repeat;
+  }
   if (event && Object.keys(body).length === 0) {
     $("event-dialog").close();
     return;
+  }
+  if (event?.repeats) {
+    // How it repeats is no matter of one day.
+    const scope = await askScope({ title: t("scope.saveTitle"), ok: t("label.save"), one: !body.repeat });
+    if (!scope || !open()) {
+      return;
+    }
+    Object.assign(body, { scope, occurrence: event.occurrence });
   }
   const calendar = event?.calendar ?? Number($("event-calendar").value);
   $("event-error").hidden = true;
@@ -3639,19 +3774,57 @@ $("event-form").addEventListener("submit", async (submit) => {
   await showCalendar(true).catch(showError);
 });
 
+// The browser tells of a dialog's closing a moment later. If the question is
+// open again by then, that was about the one before.
+let answerScope = null;
+$("scope").addEventListener("close", () => {
+  const dialog = $("scope");
+  if (!dialog.open) {
+    answerScope?.(dialog.returnValue === "ok" ? dialog.querySelector("input:checked").value : null);
+  }
+});
+
+// askScope asks how much of a repeating event is meant. It answers with
+// "this", unless one is false, "following" or "all", or null for Cancel.
+function askScope({ title, text = "", ok, okIcon = "ok", danger = false, one = true }) {
+  const dialog = $("scope");
+  $("scope-title").textContent = title;
+  $("scope-text").textContent = text;
+  $("scope-text").hidden = text === "";
+  $("scope-this-choice").hidden = !one;
+  dialog.querySelector(`[value="${one ? "this" : "following"}"]`).checked = true;
+  setLabel($("scope-ok"), okIcon, ok);
+  $("scope-ok").className = danger ? "danger" : "primary";
+  dialog.returnValue = ""; // Escape leaves it as it is
+  answerScope?.(null);
+  dialog.showModal();
+  dialog.querySelector("input:checked").focus();
+  return new Promise((resolve) => {
+    answerScope = resolve;
+  });
+}
+
 async function deleteEvent(e) {
-  const sure = await ask({
+  const question = {
     title: t("event.deleteTitle", { title: e.title || t("calendar.noTitle") }),
     text: t("event.deleteText"),
     ok: t("event.delete"),
     okIcon: "trash",
     danger: true,
-  });
-  if (!sure) {
+  };
+  const query = new URLSearchParams({ version: e.version });
+  if (e.repeats) {
+    const scope = await askScope(question);
+    if (!scope) {
+      return;
+    }
+    query.set("scope", scope);
+    query.set("occurrence", e.occurrence);
+  } else if (!(await ask(question))) {
     return;
   }
   try {
-    await send("DELETE", `/api/calendar/events/${e.event}?${new URLSearchParams({ version: e.version })}`);
+    await send("DELETE", `/api/calendar/events/${e.event}?${query}`);
     showNotice(t("event.deleted"));
   } catch (err) {
     showError(err);
@@ -5089,7 +5262,7 @@ function showLogin() {
   $("mailbox-nav").replaceChildren();
   state.mailboxes = [];
   state.blocked = [];
-  for (const dialog of [$("block-dialog"), $("blocked-dialog"), $("event-dialog")]) {
+  for (const dialog of [$("block-dialog"), $("blocked-dialog"), $("event-dialog"), $("scope")]) {
     dialog.close();
   }
   $("event-form").reset();

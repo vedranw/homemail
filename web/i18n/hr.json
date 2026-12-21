@@ -605,12 +605,56 @@
   "event.deleted": "Događaj je obrisan.",
   "error.event_not_found": "Tog događaja više nema.",
   "error.event_changed": "Događaj je u međuvremenu promijenjen drugdje. Kalendar ga prikazuje kakav je sada; otvorite ga ponovno da biste ga promijenili.",
-  "error.event_repeats": "Događaji koji se ponavljaju ovdje se još ne mogu mijenjati.",
+  "error.event_repeats": "Ovaj se događaj ponavlja. Otvorite ga ponovno i odaberite koje od njih mijenjate.",
   "error.event_guests": "Događaji s gostima ovdje se još ne mogu mijenjati.",
   "error.event_not_editable": "Ovaj se događaj ovdje ne može mijenjati.",
   "error.event_ends_before": "Događaj mora završiti nakon početka.",
   "error.calendar_not_found": "Tog kalendara više nema.",
   "error.calendar_read_only": "Ovaj se kalendar može samo čitati.",
   "error.calendar_refused": "Server kalendara odbio je promjenu.",
-  "error.calendar_no_answer": "Server kalendara nije odgovorio. Prije novog pokušaja pogledajte u kalendaru je li promjena napravljena."
+  "error.calendar_no_answer": "Server kalendara nije odgovorio. Prije novog pokušaja pogledajte u kalendaru je li promjena napravljena.",
+  "event.repeat": "Ponavljanje",
+  "event.repeat.never": "Ne ponavlja se",
+  "event.repeat.daily": "Svaki dan",
+  "event.repeat.weekly": "Svaki tjedan",
+  "event.repeat.monthly": "Svaki mjesec",
+  "event.repeat.yearly": "Svake godine",
+  "event.repeat.other": "Po vlastitom pravilu",
+  "event.every.daily": {
+    "one": "Svaki {n} dan",
+    "few": "Svaka {n} dana",
+    "other": "Svakih {n} dana"
+  },
+  "event.every.weekly": {
+    "one": "Svaki {n} tjedan",
+    "few": "Svaka {n} tjedna",
+    "other": "Svakih {n} tjedana"
+  },
+  "event.every.monthly": {
+    "one": "Svaki {n} mjesec",
+    "few": "Svaka {n} mjeseca",
+    "other": "Svakih {n} mjeseci"
+  },
+  "event.every.yearly": {
+    "one": "Svaka {n} godina",
+    "few": "Svake {n} godine",
+    "other": "Svakih {n} godina"
+  },
+  "event.interval": "Koliko često",
+  "event.days": "Dani u tjednu",
+  "event.ends.never": "Bez kraja",
+  "event.ends.until": "Do datuma",
+  "event.ends.count": "Broj puta",
+  "event.until": "do {date}",
+  "event.times": {
+    "one": "{n} put",
+    "few": "{n} puta",
+    "other": "{n} puta"
+  },
+  "scope.saveTitle": "Promjena događaja koji se ponavlja",
+  "scope.this": "Samo ovaj događaj",
+  "scope.following": "Ovaj i sve sljedeće",
+  "scope.all": "Sve, i prošle",
+  "error.event_rule": "Ovaj se događaj ponavlja po pravilu koje se ovdje ne može pomaknuti na drugi dan. Promijenite samo ovaj jedan ili odaberite drukčije ponavljanje.",
+  "error.event_never": "S ovakvim krajem događaj se nikad ne bi održao."
 }

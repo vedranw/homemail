@@ -47,9 +47,9 @@ func TestListEvents(t *testing.T) {
 	}}
 	rec := do(t, db, nil, newRequest(http.MethodGet, "/api/calendar/events?from=2026-12-21&to=2026-12-28&tz=Europe/Zagreb", ""))
 	want := `{"events":[{"event":1,"calendar":2,"title":"Dentist","description":"","location":"Main Street 1",` +
-		`"start":"2026-12-21T09:00:00+01:00","end":"2026-12-21T10:00:00+01:00","all_day":false,"repeats":false,"guests":true,"tentative":true,"version":"\"v7\""},` +
+		`"start":"2026-12-21T09:00:00+01:00","end":"2026-12-21T10:00:00+01:00","all_day":false,"repeats":false,"guests":true,"tentative":true,"occurrence":"","repeat":null,"version":"\"v7\""},` +
 		`{"event":3,"calendar":2,"title":"Eve","description":"Tree","location":"",` +
-		`"start":"2026-12-24","end":"2026-12-25","all_day":true,"repeats":true,"guests":false,"tentative":false,"version":""}]}`
+		`"start":"2026-12-24","end":"2026-12-25","all_day":true,"repeats":true,"guests":false,"tentative":false,"occurrence":"20261224","repeat":{"freq":"yearly","interval":1},"version":""}]}`
 	if rec.Code != http.StatusOK || rec.Body.String() != want {
 		t.Errorf("%d %s\nwant %s", rec.Code, rec.Body, want)
 	}
@@ -109,6 +109,9 @@ func (f *fakeCalendar) note(what string, id int64, ch calendar.Change) error {
 			what += fmt.Sprintf(" %s=%q", field.name, *field.text)
 		}
 	}
+	if ch.Repeat != nil {
+		what += fmt.Sprintf(" %s/%d%v until %s or %d", ch.Repeat.Freq, ch.Repeat.Interval, ch.Repeat.Days, ch.Repeat.Until.Format(time.DateOnly), ch.Repeat.Count)
+	}
 	if tm := ch.Time; tm != nil {
 		what += fmt.Sprintf(" %s..%s %v %s", tm.Start.UTC().Format(time.RFC3339), tm.End.UTC().Format(time.RFC3339), tm.AllDay, tm.Zone)
 	}
@@ -120,12 +123,12 @@ func (f *fakeCalendar) Create(_ context.Context, c store.Calendar, ch calendar.C
 	return f.note("create", c.ID, ch)
 }
 
-func (f *fakeCalendar) Change(_ context.Context, _ store.Calendar, e store.CalendarEvent, ch calendar.Change) error {
-	return f.note("change", e.ID, ch)
+func (f *fakeCalendar) Change(_ context.Context, _ store.Calendar, e store.CalendarEvent, at calendar.Target, ch calendar.Change) error {
+	return f.note(strings.TrimSpace("change "+string(at.Scope)+" "+at.Occurrence), e.ID, ch)
 }
 
-func (f *fakeCalendar) Delete(_ context.Context, _ store.Calendar, e store.CalendarEvent) error {
-	return f.note("delete", e.ID, calendar.Change{})
+func (f *fakeCalendar) Delete(_ context.Context, _ store.Calendar, e store.CalendarEvent, at calendar.Target) error {
+	return f.note(strings.TrimSpace("delete "+string(at.Scope)+" "+at.Occurrence), e.ID, calendar.Change{})
 }
 
 func TestChangeEvents(t *testing.T) {
@@ -163,6 +166,26 @@ func TestChangeEvents(t *testing.T) {
 		{"POST " + events, `{"calendar":4,` + at + `}`, nil, 404, "calendar_not_found", ""},
 		{"POST " + events, `{"calendar":1,` + at + `}`, &caldav.StatusError{Method: "PUT", Code: 403}, 502, "calendar_refused", `1: create 2026-12-21T08:00:00Z..2026-12-21T09:00:00Z false UTC`},
 
+		{"POST " + events, `{"calendar":1,` + at + `,"repeat":{"freq":"weekly","interval":2,"days":["MO","SU"],"until":"2027-06-30"}}`, nil, 201, "",
+			`1: create weekly/2[Monday Sunday] until 2027-06-30 or 0 2026-12-21T08:00:00Z..2026-12-21T09:00:00Z false UTC`},
+		{"POST " + events, `{"calendar":1,` + at + `,"repeat":{"freq":"never"}}`, nil, 201, "", `1: create 2026-12-21T08:00:00Z..2026-12-21T09:00:00Z false UTC`},
+		{"POST " + events, `{"calendar":1,` + at + `,"repeat":{"freq":"other"}}`, nil, 400, "", ""},
+		{"POST " + events, `{"calendar":1,` + at + `,"repeat":{"freq":"weekly","days":["Monday"]}}`, nil, 400, "", ""},
+		{"POST " + events, `{"calendar":1,` + at + `,"repeat":{"freq":"daily","days":["MO"]}}`, nil, 400, "", ""},
+		{"POST " + events, `{"calendar":1,` + at + `,"repeat":{"freq":"daily","interval":1000}}`, nil, 400, "", ""},
+		{"POST " + events, `{"calendar":1,` + at + `,"repeat":{"freq":"daily","count":-1}}`, nil, 400, "", ""},
+		{"POST " + events, `{"calendar":1,` + at + `,"repeat":{"freq":"daily","count":3,"until":"2027-06-30"}}`, nil, 400, "", ""},
+		{"POST " + events, `{"calendar":1,` + at + `,"repeat":{"freq":"daily","until":"2020-06-30"}}`, calendar.ErrNever, 400, "event_never",
+			`1: create daily/0[] until 2020-06-30 or 0 2026-12-21T08:00:00Z..2026-12-21T09:00:00Z false UTC`},
+
+		{"PATCH " + events + "/11", `{"title":"x","occurrence":"20261222T080000","scope":"this"}`, nil, 204, "", `11: change this 20261222T080000 title="x"`},
+		{"PATCH " + events + "/11", `{"repeat":{"freq":"never"},"occurrence":"20261222T080000","scope":"following"}`, nil, 204, "",
+			`11: change following 20261222T080000 never/0[] until 0001-01-01 or 0`},
+		{"PATCH " + events + "/11", `{"repeat":{"freq":"daily"},"occurrence":"20261222T080000","scope":"this"}`, nil, 400, "", ""},
+		{"PATCH " + events + "/11", `{"title":"x","scope":"some"}`, nil, 400, "", ""},
+		{"PATCH " + events + "/11", `{"occurrence":"20261222T080000","scope":"this"}`, nil, 400, "", ""},
+		{"PATCH " + events + "/11", `{"title":"x"}`, calendar.ErrOccurrence, 404, "event_not_found", `11: change title="x"`},
+		{"PATCH " + events + "/11", `{"title":"x"}`, calendar.ErrRule, 409, "event_rule", `11: change title="x"`},
 		{"PATCH " + events + "/11", `{"title":"","version":"\"v7\""}`, nil, 204, "", `11: change title=""`},
 		{"PATCH " + events + "/11", `{"description":"Bring the card",` + at + `}`, nil, 204, "",
 			`11: change description="Bring the card" 2026-12-21T08:00:00Z..2026-12-21T09:00:00Z false UTC`},
@@ -183,6 +206,8 @@ func TestChangeEvents(t *testing.T) {
 		{"PATCH " + events + "/11", `{"title":"x"}`, context.DeadlineExceeded, 502, "calendar_no_answer", `11: change title="x"`},
 
 		{"DELETE " + events + "/11", "", nil, 204, "", "11: delete"},
+		{"DELETE " + events + "/11?occurrence=20261222T080000&scope=following", "", nil, 204, "", "11: delete following 20261222T080000"},
+		{"DELETE " + events + "/11?scope=some", "", nil, 400, "", ""},
 		{"DELETE " + events + "/11?version=%22v7%22", "", nil, 204, "", "11: delete"},
 		{"DELETE " + events + "/11?version=%22v6%22", "", nil, 409, "event_changed", ""},
 		{"DELETE " + events + "/12", "", nil, 409, "calendar_read_only", ""},

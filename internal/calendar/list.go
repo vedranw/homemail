@@ -25,6 +25,9 @@ type Occurrence struct {
 	Repeats    bool // one of several
 	Guests     bool // others are invited, or the user is by somebody else
 
+	ID     string  // which of several this is (Target); "" for the only one
+	Repeat *Repeat // how the event repeats; nil if it does not
+
 	Version string // of the stored event: changes with every change of it
 }
 

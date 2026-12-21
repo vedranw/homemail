@@ -27,6 +27,25 @@ func shown(t *testing.T, ics []byte, reader *time.Location) Occurrence {
 	return list[0]
 }
 
+func newEvent(t *testing.T, ch Change) (uid string, ics []byte) {
+	t.Helper()
+	uid, ics, err := NewEvent(ch, editedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return uid, ics
+}
+
+// edited changes an event that does not repeat.
+func edited(t *testing.T, ics []byte, ch Change) []byte {
+	t.Helper()
+	e, err := Edit(ics, Target{}, ch, editedAt)
+	if err != nil || e.Rest != nil {
+		t.Fatalf("%v, split: %v", err, e.Rest != nil)
+	}
+	return e.ICS
+}
+
 // without returns the lines of the object that none of the prefixes begin.
 func without(ics []byte, prefixes ...string) []string {
 	return slices.DeleteFunc(unfold(ics), func(line string) bool {
@@ -37,12 +56,12 @@ func without(ics []byte, prefixes ...string) []string {
 func TestNewEvent(t *testing.T) {
 	zagreb := zoneOf(t, "Europe/Zagreb")
 	start := time.Date(2026, 12, 22, 9, 30, 0, 0, zagreb)
-	uid, data := NewEvent(Change{
+	uid, data := newEvent(t, Change{
 		Title:       ptr("Zubar, dr. Šimić; 2. kat"),
 		Location:    ptr("Ilica 1\\2"),
 		Description: ptr("Ponesi karticu.\r\nPitaj za račun.\n" + strings.Repeat("Čekaonica je desno. ", 20)),
 		Time:        &Time{Start: start, End: start.Add(time.Hour), Zone: zagreb},
-	}, editedAt)
+	})
 
 	if !regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`).MatchString(uid) {
 		t.Errorf("uid %q is no UUID", uid)
@@ -67,7 +86,7 @@ func TestNewEvent(t *testing.T) {
 	if !slices.Contains(unfold(data), "UID:"+uid) || !slices.Contains(unfold(data), "DTSTART;TZID=Europe/Zagreb:20261222T093000") {
 		t.Errorf("no UID or no beginning in Zagreb:\n%s", data)
 	}
-	if err := Editable(data); err != nil {
+	if _, err := Edit(data, Target{}, Change{Title: ptr("x")}, editedAt); err != nil {
 		t.Errorf("our own event: %v", err)
 	}
 }
@@ -94,7 +113,7 @@ func TestNewEventTimes(t *testing.T) {
 			[]string{"DTSTART;TZID=Asia/Kolkata:20261025T060000", "TZOFFSETTO:+0530"}, "DAYLIGHT"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			_, data := NewEvent(Change{Title: ptr("x"), Time: &tt.time}, editedAt)
+			_, data := newEvent(t, Change{Title: ptr("x"), Time: &tt.time})
 			for _, line := range tt.want {
 				if !slices.Contains(unfold(data), line) {
 					t.Errorf("no %q in\n%s", line, data)
@@ -117,7 +136,7 @@ func TestNewEventTimes(t *testing.T) {
 
 	// Both hours that the clock shows twice come back as they were.
 	for _, start := range []time.Time{summerEnds, summerEnds.Add(time.Hour)} {
-		_, data := NewEvent(Change{Time: &Time{Start: start, End: start.Add(10 * time.Minute), Zone: zagreb}}, editedAt)
+		_, data := newEvent(t, Change{Time: &Time{Start: start, End: start.Add(10 * time.Minute), Zone: zagreb}})
 		if o := shown(t, data, zagreb); !o.Start.Equal(start) {
 			t.Errorf("%v reads back as %v:\n%s", start, o.Start, data)
 		}
@@ -148,10 +167,7 @@ var googleEvent = ics("CALSCALE:GREGORIAN", strings.ReplaceAll(outlookZone, "Cen
 	"END:VEVENT")
 
 func TestEditLeavesTheRest(t *testing.T) {
-	got, err := Edit(googleEvent, Change{Title: ptr("Dentist, moved"), Location: ptr("Main Street 1")}, editedAt)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got := edited(t, googleEvent, Change{Title: ptr("Dentist, moved"), Location: ptr("Main Street 1")})
 	lines := unfold(got)
 	for _, want := range []string{`SUMMARY:Dentist\, moved`, "LOCATION:Main Street 1", "SEQUENCE:3", "DTSTAMP:20261221T100000Z", "LAST-MODIFIED:20261221T100000Z"} {
 		if !slices.Contains(lines, want) {
@@ -164,10 +180,7 @@ func TestEditLeavesTheRest(t *testing.T) {
 	}
 
 	// Taking something away takes its line away, and not the reminder's.
-	got, err = Edit(got, Change{Title: ptr(" "), Description: ptr("")}, editedAt)
-	if err != nil {
-		t.Fatal(err)
-	}
+	got = edited(t, got, Change{Title: ptr(" "), Description: ptr("")})
 	lines = unfold(got)
 	if o := shown(t, got, time.UTC); o.Title != "" || o.Description != "" || !slices.Contains(lines, "SUMMARY:Not the event's") ||
 		!slices.Contains(lines, "DESCRIPTION:This is an event reminder") || !slices.Contains(lines, "SEQUENCE:4") {
@@ -204,10 +217,7 @@ func TestEditTimes(t *testing.T) {
 			[]string{"DTSTART;TZID=Europe/Zagreb:20270701T100000"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := Edit(tt.event, Change{Time: &tt.to}, editedAt)
-			if err != nil {
-				t.Fatal(err)
-			}
+			got := edited(t, tt.event, Change{Time: &tt.to})
 			for _, line := range tt.want {
 				if !slices.Contains(unfold(got), line) {
 					t.Errorf("no %q in\n%s", line, got)
@@ -218,8 +228,12 @@ func TestEditTimes(t *testing.T) {
 				t.Errorf("reads back as %v to %v, want %v to %v\n%s", o.Start, o.End, tt.to.Start, tt.to.End, got)
 			}
 			properties := map[string]int{}
-			for i := range eventLines(unfold(got)) {
-				properties[name(unfold(got)[i])]++
+			d, err := open(got)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for i := range eventLines(d.main.lines) {
+				properties[name(d.main.lines[i])]++
 			}
 			if properties["DTSTART"] != 1 || properties["DTEND"] != 1 || properties["DURATION"] != 0 {
 				t.Errorf("want one beginning and one end:\n%s", got)
@@ -236,33 +250,38 @@ func TestNotEditable(t *testing.T) {
 		want error
 	}{
 		{"repeats", ics(vevent(start, "RRULE:FREQ=DAILY")), ErrRepeats},
-		{"a rule that makes no sense", ics(vevent(start, "RRULE:FREQ=SECONDLY")), ErrRepeats},
+		{"a rule that makes no sense", ics(vevent(start, "RRULE:FREQ=SECONDLY")), ErrNotEditable},
+		{"two rules", ics(vevent(start, "RRULE:FREQ=DAILY", "RRULE:FREQ=WEEKLY")), ErrNotEditable},
+		{"days left out by a rule", ics(vevent(start, "RRULE:FREQ=DAILY", "EXRULE:FREQ=WEEKLY")), ErrNotEditable},
+		{"more dates, with an end", ics(vevent(start, "RDATE;VALUE=PERIOD:20261225T100000Z/PT1H")), ErrNotEditable},
+		{"one for all that follow", ics(vevent(start, "RRULE:FREQ=DAILY"), vevent(start, "RECURRENCE-ID;RANGE=THISANDFUTURE:20261225T100000Z")), ErrNotEditable},
 		{"more dates", ics(vevent(start, "RDATE:20261225T100000Z")), ErrRepeats},
-		{"one of several", ics(vevent(start, "RECURRENCE-ID:20261224T100000Z")), ErrRepeats},
+		{"one of several", ics(vevent(start, "RECURRENCE-ID:20261224T100000Z")), ErrNotEditable},
 		{"guests", ics(vevent(start, "ORGANIZER:mailto:a@example.com", "ATTENDEE;PARTSTAT=ACCEPTED:mailto:b@example.com")), ErrGuests},
+		{"guests of one of several", ics(vevent(start, "RRULE:FREQ=DAILY"), vevent(start, "RECURRENCE-ID:20261225T100000Z", "ATTENDEE:mailto:b@example.com")), ErrGuests},
 		{"two events", ics(vevent(start), vevent(start)), ErrNotEditable},
 		{"nothing", []byte("nothing"), ErrNotEditable},
 	} {
-		if _, err := Edit(tt.ics, Change{Title: ptr("x")}, editedAt); !errors.Is(err, tt.want) {
+		if _, err := Edit(tt.ics, Target{}, Change{Title: ptr("x")}, editedAt); !errors.Is(err, tt.want) {
 			t.Errorf("%s: %v, want %v", tt.name, err, tt.want)
 		}
-		if err := Editable(tt.ics); !errors.Is(err, tt.want) {
-			t.Errorf("%s: Editable: %v, want %v", tt.name, err, tt.want)
+		if _, err := Remove(tt.ics, Target{}, editedAt); !errors.Is(err, tt.want) {
+			t.Errorf("%s: Remove: %v, want %v", tt.name, err, tt.want)
 		}
 	}
 	// The rules of a time zone are not the event's.
-	if err := Editable(googleEvent); err != nil {
-		t.Errorf("Google's event: %v", err)
+	if left, err := Remove(googleEvent, Target{}, editedAt); err != nil || left != nil {
+		t.Errorf("Google's event: %s, %v; want it gone", left, err)
 	}
 }
 
 // A line break in a text cannot smuggle in a property.
 func TestTextStaysText(t *testing.T) {
-	_, data := NewEvent(Change{
+	_, data := newEvent(t, Change{
 		Title: ptr("Hi\r\nATTENDEE:mailto:victim@example.com\rRRULE:FREQ=DAILY\x00"),
 		Time:  &Time{Start: editedAt, End: editedAt, Zone: time.UTC},
-	}, editedAt)
-	if err := Editable(data); err != nil {
+	})
+	if d, err := open(data); err != nil || d.object().repeats() {
 		t.Errorf("%v\n%s", err, data)
 	}
 	if o := shown(t, data, time.UTC); o.Title != "Hi\nATTENDEE:mailto:victim@example.comRRULE:FREQ=DAILY" {

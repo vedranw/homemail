@@ -132,7 +132,8 @@ attributes:
 | `sender-search-link` | "all mail from this sender" next to From |
 | `toast-notice`, `toast-warning`, `toast-error` | a toast at the bottom right; inside it `toast-text`, `toast-close-button` and `toast-progress` |
 | `home-mailbox-card`, `home-add-account-button` | the cards on the start page |
-| `calendar-event`, `event-edit-button`, `event-delete-button`, `event-locked` | an event in the calendar's list, the buttons in it once it is open, and in place of them why it cannot be changed |
+| `calendar-event`, `event-edit-button`, `event-delete-button`, `event-locked`, `event-repeats` | an event in the calendar's list, the buttons in it once it is open, in place of them why it cannot be changed, and how it repeats |
+| `scope-dialog`, `scope-this`, `scope-following`, `scope-all`, `scope-ok-button` | the question how much of a repeating event to change or delete, and its answers |
 | `account-card`, `account-remove-button`, `account-move-up-button`, `account-move-down-button`, `account-save-sent` | an account on the Accounts page; the last is its "Keep a copy of sent mail in Sent" box |
 | `user-card`, `user-reset-password-button`, `user-remove-button` | a user on the Users page; `data-username` is their name |
 

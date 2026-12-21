@@ -12,6 +12,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,6 +50,7 @@ type event struct {
 	startID, endID string
 
 	repeat *rrule.ROption // the rule (RRULE), or nil
+	rule   string         // as it is written
 	extra  []when         // occurrences besides the rule's (RDATE)
 	except []when         // occurrences that do not take place (EXDATE)
 	// For a changed occurrence (RECURRENCE-ID): which one it replaces.
@@ -67,6 +69,7 @@ type when struct {
 type object struct {
 	main    *event // nil if only some occurrences were shared with the user
 	changed []*event
+	written []*event // all of them, in the order they are written
 }
 
 // guard turns a panic into an error. The libraries panic on a few kinds of
@@ -94,6 +97,7 @@ func parse(ics []byte) (object, error) {
 		if err != nil {
 			return object{}, err
 		}
+		obj.written = append(obj.written, e)
 		switch {
 		case e.replaces != nil:
 			obj.changed = append(obj.changed, e)
@@ -119,11 +123,11 @@ func readEvent(p ical.Props, zs zones) (*event, error) {
 		return nil, errors.New("read event: no beginning")
 	}
 	e.start, e.zone, e.allDay = start[0].wall, start[0].zone, start[0].date
-	e.startID = p.Get("DTSTART").Params.Get("TZID")
+	e.startID = zoneID(p.Get("DTSTART"))
 	e.guests = len(p.Values("ATTENDEE")) > 0
 
 	if end := times(p, "DTEND", zs); len(end) > 0 {
-		e.end, e.endID = &end[0], p.Get("DTEND").Params.Get("TZID")
+		e.end, e.endID = &end[0], zoneID(p.Get("DTEND"))
 		if e.allDay {
 			e.length = end[0].wall.Sub(e.start)
 		} else {
@@ -145,6 +149,7 @@ func readEvent(p ical.Props, zs zones) (*event, error) {
 		return e, nil
 	}
 	if s := value(p, "RRULE"); s != "" {
+		e.rule = s
 		e.repeat = parseRepeat(s, func(t time.Time) time.Time { return e.zone.wall(t, time.UTC) })
 	}
 	e.extra = times(p, "RDATE", zs)
@@ -158,6 +163,15 @@ func value(p ical.Props, name string) string {
 		return strings.TrimSpace(v.Value)
 	}
 	return ""
+}
+
+// zoneID returns the name of the zone a time is in, or "" for one in UTC,
+// which a Z after it says, whatever zone is named besides.
+func zoneID(v *ical.Prop) string {
+	if strings.HasSuffix(strings.TrimSpace(v.Value), "Z") {
+		return ""
+	}
+	return v.Params.Get("TZID")
 }
 
 // text returns a property that is text, where \n, \, and \; are escapes.
@@ -322,11 +336,33 @@ func (e *event) wallOf(w when) time.Time {
 	return e.zone.wall(w.zone.at(w.wall, time.UTC), time.UTC)
 }
 
+// repeats says whether the object is of an event that takes place several
+// times.
+func (o object) repeats() bool {
+	return o.main == nil || o.main.repeat != nil || len(o.main.extra) > 0 || len(o.changed) > 0
+}
+
+// regular says whether the occurrence that begins at wall takes place as the
+// event says, and was neither left out nor changed.
+func (o object) regular(wall time.Time) bool {
+	e := o.main
+	return !slices.ContainsFunc(e.except, func(w when) bool { return e.same(w, wall) }) &&
+		!slices.ContainsFunc(o.changed, func(c *event) bool { return e.same(*c.replaces, wall) })
+}
+
 // occurrences returns the occurrences of the object that take place, at
 // least partly, between from and to, for a reader in this time zone.
 func (o object) occurrences(from, to time.Time, reader *time.Location) []Occurrence {
 	var list []Occurrence
-	add := func(e *event, wall time.Time, repeats bool) {
+	repeats := o.repeats()
+	guests := slices.ContainsFunc(o.written, func(e *event) bool { return e.guests })
+	var repeat *Repeat
+	if o.main != nil {
+		repeat = o.main.describeRepeat()
+	}
+	// wall is when it begins, and regular when it would if it had not been
+	// changed.
+	add := func(e *event, wall, regular time.Time) {
 		start, end := e.moment(wall, reader)
 		// Something without a length is there if it begins in time.
 		if !start.Before(to) || end.Before(from) || (end.Equal(from) && start.Before(end)) {
@@ -335,7 +371,7 @@ func (o object) occurrences(from, to time.Time, reader *time.Location) []Occurre
 		if len(list) >= maxOccurrences {
 			return
 		}
-		list = append(list, Occurrence{
+		occ := Occurrence{
 			Title:       e.summary,
 			Description: e.description,
 			Location:    e.location,
@@ -344,39 +380,38 @@ func (o object) occurrences(from, to time.Time, reader *time.Location) []Occurre
 			End:         end.In(reader),
 			AllDay:      e.allDay,
 			Repeats:     repeats,
-			Guests:      e.guests,
-		})
+			Guests:      guests,
+		}
+		if repeats && o.main != nil {
+			occ.ID = o.main.id(regular)
+			occ.Repeat = repeat
+			if here, _ := o.main.moment(regular, reader); repeat != nil && !o.main.allDay && dateOf(here.In(reader)) != dateOf(regular) {
+				// The days of the rule are other days for this reader.
+				occ.Repeat = &Repeat{Freq: OtherRule}
+			}
+		}
+		list = append(list, occ)
 	}
 
 	for _, e := range o.changed {
 		if e.status != "CANCELLED" {
-			add(e, e.start, true)
+			regular := e.start
+			if o.main != nil {
+				regular = o.main.wallOf(*e.replaces)
+			}
+			add(e, e.start, regular)
 		}
 	}
 	e := o.main
 	if e == nil || e.status == "CANCELLED" {
 		return list
 	}
-	repeats := e.repeat != nil || len(e.extra) > 0
-	takesPlace := func(wall time.Time) bool {
-		for _, w := range e.except {
-			if e.same(w, wall) {
-				return false
-			}
-		}
-		for _, c := range o.changed {
-			if e.same(*c.replaces, wall) {
-				return false
-			}
-		}
-		return true
-	}
 	seen := map[time.Time]bool{}
 	one := func(wall time.Time) {
 		if !seen[wall] {
 			seen[wall] = true
-			if takesPlace(wall) {
-				add(e, wall, repeats)
+			if o.regular(wall) {
+				add(e, wall, wall)
 			}
 		}
 	}
