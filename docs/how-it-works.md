@@ -89,8 +89,8 @@ in Trash and Spam, as `\Deleted` and `UID EXPUNGE` of that one message.
 
 ## Calendars
 
-An account's calendars are copied into Postgres like its mail, and only read
-so far. They come over CalDAV, the protocol Google, iCloud, Fastmail and
+An account's calendars are copied into Postgres like its mail. They come over
+CalDAV, the protocol Google, iCloud, Fastmail and
 Nextcloud share; for now with Gmail accounts, where the server is known
 (`CalendarServer` in `internal/accounts`).
 
@@ -110,6 +110,20 @@ events are downloaded 50 at a time. If it has forgotten when that was, or
 cannot tell, every event's version (ETag) is compared instead. How far a
 sync got is kept only when it is complete, so one that was interrupted is
 repeated, without downloading again what is stored.
+
+**A change goes to the server first**, like one of the mail, and only then
+into the copy. It names the version it was made from (`If-Match` with the
+ETag), so if the event was changed on a phone a moment ago, the server refuses
+and nothing is lost: the copy gets the newer version, and the user is told.
+A new event is only put where there is none yet (`If-None-Match`). After each
+change a sync looks for others.
+
+In the event itself only the lines that change are rewritten. Its reminders,
+the link of a video call and whatever else HomeMail does not know stay as they
+were, and a changed time stays in the time zone the event was made in. Events
+that repeat, and those with guests, are refused: the first need more
+questions (this day, or all of them?), and for the second the calendar server
+would write to every guest.
 
 **Repeats are counted when asked for.** An event is stored as the server sent
 it (iCalendar), with the first and the last moment it takes; a birthday that

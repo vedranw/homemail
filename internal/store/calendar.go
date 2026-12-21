@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -40,6 +41,8 @@ type EventData struct {
 type CalendarEvent struct {
 	ID         int64
 	CalendarID int64
+	Href       string
+	ETag       string
 	ICS        []byte
 }
 
@@ -188,7 +191,7 @@ func (s *Store) DeleteEvents(ctx context.Context, calendarID int64, hrefs []stri
 // decide (see calendar.List).
 func (s *Store) EventsBetween(ctx context.Context, accountIDs []int64, from, to time.Time) ([]CalendarEvent, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT e.id, e.calendar_id, e.ics
+		SELECT `+eventColumns+`
 		FROM calendar_events e
 		JOIN calendars c ON c.id = e.calendar_id
 		WHERE c.account_id = ANY($1)
@@ -197,13 +200,51 @@ func (s *Store) EventsBetween(ctx context.Context, accountIDs []int64, from, to 
 	if err != nil {
 		return nil, fmt.Errorf("list events: %w", err)
 	}
-	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (CalendarEvent, error) {
-		var e CalendarEvent
-		err := row.Scan(&e.ID, &e.CalendarID, &e.ICS)
-		return e, err
-	})
+	list, err := pgx.CollectRows(rows, scanEvent)
 	if err != nil {
 		return nil, fmt.Errorf("list events: %w", err)
 	}
 	return list, nil
+}
+
+const eventColumns = `e.id, e.calendar_id, e.href, e.etag, e.ics`
+
+func scanEvent(row pgx.CollectableRow) (CalendarEvent, error) {
+	var e CalendarEvent
+	err := row.Scan(&e.ID, &e.CalendarID, &e.Href, &e.ETag, &e.ICS)
+	return e, err
+}
+
+// GetEvent returns a calendar object with the calendar it is in, or
+// ErrNotFound.
+func (s *Store) GetEvent(ctx context.Context, id int64) (CalendarEvent, Calendar, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+eventColumns+` FROM calendar_events e WHERE e.id = $1`, id)
+	if err != nil {
+		return CalendarEvent{}, Calendar{}, fmt.Errorf("get event: %w", err)
+	}
+	e, err := pgx.CollectExactlyOneRow(rows, scanEvent)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return CalendarEvent{}, Calendar{}, fmt.Errorf("event %d: %w", id, ErrNotFound)
+	}
+	if err != nil {
+		return CalendarEvent{}, Calendar{}, fmt.Errorf("get event: %w", err)
+	}
+	c, err := s.GetCalendar(ctx, e.CalendarID)
+	return e, c, err
+}
+
+// GetCalendar returns the calendar, or ErrNotFound.
+func (s *Store) GetCalendar(ctx context.Context, id int64) (Calendar, error) {
+	rows, err := s.pool.Query(ctx, `SELECT `+calendarColumns+` FROM calendars WHERE id = $1`, id)
+	if err != nil {
+		return Calendar{}, fmt.Errorf("get calendar: %w", err)
+	}
+	c, err := pgx.CollectExactlyOneRow(rows, scanCalendar)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Calendar{}, fmt.Errorf("calendar %d: %w", id, ErrNotFound)
+	}
+	if err != nil {
+		return Calendar{}, fmt.Errorf("get calendar: %w", err)
+	}
+	return c, nil
 }

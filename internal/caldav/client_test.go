@@ -271,3 +271,100 @@ func TestGet(t *testing.T) {
 		t.Errorf("Get() = %+v, %q, %v, want one object and an error", got, gone, err)
 	}
 }
+
+func TestWrite(t *testing.T) {
+	// One object at a time, as a server that follows the rules keeps it.
+	var (
+		path = "/user/jane%40example.com/events/1.ics"
+		data = map[string]string{path: "old"}
+		etag = `"v1"`
+		code int    // answers this instead
+		move string // where a new object really goes
+		got  *http.Request
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got = r
+		at := r.URL.EscapedPath()
+		_, there := data[at]
+		match := r.Header.Get("If-Match")
+		switch {
+		case code != 0:
+			w.WriteHeader(code)
+		case match != "" && !there:
+			w.WriteHeader(http.StatusNotFound)
+		case match != "" && match != "*" && match != etag, r.Header.Get("If-None-Match") == "*" && there:
+			w.WriteHeader(http.StatusPreconditionFailed)
+		case r.Method == http.MethodDelete:
+			delete(data, at)
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodPut:
+			if move != "" {
+				w.Header().Set("Location", move)
+			}
+			data[at] = string(body)
+			w.WriteHeader(http.StatusCreated)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	c, err := New(Server{URL: srv.URL + "/user/", Username: "jane@example.com", Password: "app-password"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, calendar := t.Context(), srv.URL+"/user/jane%40example.com/events/"
+
+	// The address is spelled as the calendar's is.
+	href, err := c.Create(ctx, calendar, "2.ics", []byte("new"))
+	if want := "/user/jane%40example.com/events/2.ics"; err != nil || href != want || data[want] != "new" {
+		t.Errorf("Create = %q, %v; want %q", href, err, want)
+	}
+	if user, pass, _ := got.BasicAuth(); user != "jane@example.com" || pass != "app-password" || got.Header.Get("Content-Type") != "text/calendar; charset=utf-8" {
+		t.Errorf("sent as %q with %v", user, got.Header)
+	}
+	if _, err := c.Create(ctx, calendar, "2.ics", []byte("again")); !errors.Is(err, ErrChanged) || data[href] != "new" {
+		t.Errorf("Create over another: %v, want ErrChanged", err)
+	}
+	move = "/user/jane%40example.com/events/three.ics"
+	if href, err := c.Create(ctx, calendar, "3.ics", []byte("new")); err != nil || href != move {
+		t.Errorf("Create = %q, %v; want %q", href, err, move)
+	}
+	move = "https://elsewhere.example/3.ics" // not an address to go to with the password
+	if href, err := c.Create(ctx, calendar, "4.ics", []byte("new")); err != nil || href != "/user/jane%40example.com/events/4.ics" {
+		t.Errorf("Create = %q, %v; want the address asked for", href, err)
+	}
+
+	if err := c.Update(ctx, calendar, Ref{Href: path, ETag: `"v0"`}, []byte("late")); !errors.Is(err, ErrChanged) || data[path] != "old" {
+		t.Errorf("Update of another version: %v, want ErrChanged", err)
+	}
+	if err := c.Delete(ctx, calendar, Ref{Href: path, ETag: `"v0"`}); !errors.Is(err, ErrChanged) || data[path] != "old" {
+		t.Errorf("Delete of another version: %v, want ErrChanged", err)
+	}
+	for i, tag := range []string{`"v1"`, `W/"v1"`, ""} {
+		text := fmt.Sprint("version ", i)
+		if err := c.Update(ctx, calendar, Ref{Href: path, ETag: tag}, []byte(text)); err != nil || data[path] != text {
+			t.Errorf("Update of %q: %v", tag, err)
+		}
+	}
+	if err := c.Delete(ctx, calendar, Ref{Href: path, ETag: etag}); err != nil || data[path] != "" {
+		t.Errorf("Delete: %v", err)
+	}
+	if err := c.Update(ctx, calendar, Ref{Href: path, ETag: etag}, nil); !errors.Is(err, ErrGone) {
+		t.Errorf("Update of what is gone: %v, want ErrGone", err)
+	}
+	if err := c.Delete(ctx, calendar, Ref{Href: path, ETag: etag}); err != nil {
+		t.Errorf("Delete of what is gone: %v", err)
+	}
+	if err := c.Delete(ctx, calendar, Ref{Href: "https://elsewhere.example/1.ics"}); err == nil {
+		t.Error("Delete went to another server")
+	}
+
+	code = http.StatusForbidden
+	var status *StatusError
+	if _, err := c.Create(ctx, calendar, "5.ics", nil); !errors.As(err, &status) || status.Code != code {
+		t.Errorf("forbidden: %v", err)
+	}
+	code = http.StatusUnauthorized
+	if err := c.Update(ctx, calendar, Ref{Href: path}, nil); !errors.Is(err, ErrRefused) {
+		t.Errorf("wrong password: %v, want ErrRefused", err)
+	}
+}

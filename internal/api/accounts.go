@@ -41,6 +41,7 @@ type Account struct {
 	Sync     SyncRunner
 	Older    FetchOlder // nil: older mail cannot be fetched
 	Stats    Stats      // nil: no dashboard
+	Calendar Calendar   // changes its calendars; nil: it has none
 	// SearchServer searches the mail server for messages that are not
 	// stored; nil: it cannot.
 	SearchServer SearchServer

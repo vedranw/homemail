@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"slices"
 	"time"
 
@@ -95,12 +96,28 @@ func syncOne(ctx context.Context, src Source, db Store, c store.Calendar, ctag s
 	}
 	gone := ch.Gone
 	var wanted []string
-	if len(ch.Changed) > 0 || ch.Full {
+	if len(ch.Changed) > 0 || len(gone) > 0 || ch.Full {
 		have, err := db.EventETags(ctx, c.ID)
 		if err != nil {
 			return 0, 0, err
 		}
+		// The server may spell the address of an event made here in another
+		// way (@ or %40). It is still the same event.
+		spelled := make(map[string]string, len(have))
+		for href := range have {
+			spelled[unescaped(href)] = href
+		}
+		as := func(href string) string {
+			if ours, ok := spelled[unescaped(href)]; ok {
+				return ours
+			}
+			return href
+		}
+		for i, href := range gone {
+			gone[i] = as(href)
+		}
 		for _, ref := range ch.Changed {
+			ref.Href = as(ref.Href)
 			etag, ok := have[ref.Href]
 			if !ok || ref.ETag == "" || etag != ref.ETag {
 				wanted = append(wanted, ref.Href)
@@ -125,12 +142,7 @@ func syncOne(ctx context.Context, src Source, db Store, c store.Calendar, ctag s
 		}
 		events := make([]store.EventData, 0, len(objects))
 		for _, o := range objects {
-			e := store.EventData{Href: o.Href, ETag: o.ETag, ICS: o.Data}
-			if e.Start, e.End, err = spanOf(o.Data); err != nil {
-				// Kept all the same, or every sync would download it again.
-				log.Warn("an event cannot be read; it is not shown", "calendar", c.ID, "err", err)
-			}
-			events = append(events, e)
+			events = append(events, eventData(c.ID, o, log))
 		}
 		if err := db.SaveEvents(ctx, c.ID, events); err != nil {
 			return saved, 0, err
@@ -147,6 +159,15 @@ func syncOne(ctx context.Context, src Source, db Store, c store.Calendar, ctag s
 		return saved, removed, failed
 	}
 	return saved, removed, db.CalendarSynced(ctx, c, ctag, ch.Token)
+}
+
+// unescaped is the path of an href, however it is escaped.
+func unescaped(href string) string {
+	u, err := url.Parse(href)
+	if err != nil {
+		return href
+	}
+	return u.Path
 }
 
 func spanOf(ics []byte) (start, end time.Time, err error) {

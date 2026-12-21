@@ -501,6 +501,8 @@ type testEnv struct {
 	sync   *fakeRunner
 	older  FetchOlder // nil: older mail cannot be fetched
 	stats  Stats      // nil: no dashboard
+	// calendar changes events; nil: the account has no calendars.
+	calendar Calendar
 	// accounts, if set, replaces the one account made of the fields above.
 	accounts *fakeAccounts
 	public   []*url.URL      // PUBLIC_URL
@@ -572,6 +574,7 @@ func (e testEnv) account() *Account {
 		Sync:       e.sync,
 		Older:      e.older,
 		Stats:      e.stats,
+		Calendar:   e.calendar,
 	}
 }
 

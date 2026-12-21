@@ -479,6 +479,8 @@
   <div class="calendar-inner">
     <div class="calendar-head">
       <h2 data-i18n="calendar.title">Calendar</h2>
+      <!-- Only when there is a calendar to put one into. -->
+      <button id="event-new" data-testid="event-new-button" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span data-i18n="event.new">New event</span></button>
       <button id="calendar-close" data-testid="calendar-close-button" class="calendar-plain" type="button" title="Close the calendar" aria-label="Close the calendar"
               data-i18n-title="calendar.close" data-i18n-label="calendar.close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
     </div>
@@ -671,6 +673,45 @@
         <button id="label-delete" data-testid="label-delete-button" class="label-delete" type="button" hidden><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg><span data-i18n="label.delete">Delete label</span></button>
         <button id="label-cancel" data-testid="label-cancel-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="dialog.cancel">Cancel</span></button>
         <button id="label-save" class="primary" type="submit" data-testid="label-save-button"><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg><span data-i18n="label.save">Save</span></button>
+      </div>
+    </fieldset>
+  </form>
+</dialog>
+
+<!-- An event of the calendar: a new one, or one to change. -->
+<dialog id="event-dialog" data-testid="event-dialog" class="modal modal-small" aria-labelledby="event-dialog-title">
+  <form id="event-form">
+    <div class="modal-head">
+      <h2 id="event-dialog-title" data-testid="event-dialog-title"></h2>
+      <button id="event-dialog-close" class="modal-close" type="button" data-testid="event-dialog-close-button" aria-label="Close" data-i18n-label="wizard.close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <fieldset id="event-fields" class="label-fields">
+      <label class="field"><span data-i18n="event.title">Title</span>
+        <input id="event-title" data-testid="event-title" type="text" maxlength="500" autocomplete="off">
+      </label>
+      <label class="event-all-day"><input id="event-all-day" data-testid="event-all-day" type="checkbox"><span data-i18n="calendar.allDay">All day</span></label>
+      <div class="event-when">
+        <span id="event-start-label" data-i18n="event.starts">Starts</span>
+        <input id="event-start-date" data-testid="event-start-date" type="date" min="1900-01-01" max="2999-12-31" aria-labelledby="event-start-label" required>
+        <input id="event-start-time" data-testid="event-start-time" type="time" aria-labelledby="event-start-label" required>
+        <span id="event-end-label" data-i18n="event.ends">Ends</span>
+        <input id="event-end-date" data-testid="event-end-date" type="date" min="1900-01-01" max="2999-12-31" aria-labelledby="event-end-label" required>
+        <input id="event-end-time" data-testid="event-end-time" type="time" aria-labelledby="event-end-label" required>
+      </div>
+      <!-- Only for a new event, and with more than one calendar. -->
+      <label id="event-calendar-field" class="field"><span data-i18n="calendar.title">Calendar</span>
+        <select id="event-calendar" data-testid="event-calendar"></select>
+      </label>
+      <label class="field"><span data-i18n="event.location">Location</span>
+        <input id="event-location" data-testid="event-location" type="text" maxlength="500" autocomplete="off">
+      </label>
+      <label class="field"><span data-i18n="event.description">Description</span>
+        <textarea id="event-description" data-testid="event-description" rows="4" maxlength="8000"></textarea>
+      </label>
+      <p id="event-error" data-testid="event-error" class="form-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button id="event-cancel" data-testid="event-cancel-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="dialog.cancel">Cancel</span></button>
+        <button id="event-save" class="primary" type="submit" data-testid="event-save-button"><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg><span data-i18n="label.save">Save</span></button>
       </div>
     </fieldset>
   </form>

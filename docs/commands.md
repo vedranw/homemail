@@ -53,8 +53,8 @@ $ homemail calendar --days 14
 The events of every account from today on, for 7 days or as many as `--days`
 says, in the time zone of the computer. Like `list` it reads the local copy:
 run `sync` first. Calendars come with Gmail accounts, whose app password
-opens them too; see [How it works](how-it-works.md#calendars). They are only
-read so far, never changed.
+opens them too; see [How it works](how-it-works.md#calendars). The command
+only shows events; make and change them in the web interface.
 
 ## search
 

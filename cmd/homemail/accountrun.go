@@ -89,6 +89,7 @@ func startAccount(ctx context.Context, acct accounts.Account, cfg config.Config,
 		return sweepBlocked(ctx, st, acct.ID, connectActions(r.actions, st, acct.ID), logger)
 	}
 	mailSync := apiSync(cfg, acct, st, broker, notes, pooled(r.syncs), sweep, logger)
+	var calendarWriter api.Calendar // nil without calendars
 	if cals := newCalendars(acct, st, logger); cals != nil {
 		cals.changed = func(res calendar.Result) {
 			broker.Publish(events.Event{Name: "calendar", Data: events.CalendarSynced{
@@ -96,6 +97,10 @@ func startAccount(ctx context.Context, acct accounts.Account, cfg config.Config,
 			}})
 		}
 		r.calendars = syncer.NewRunner(ctx, cals.syncInBackground, calendarTimeout)
+		calendarWriter = &calendar.Writer{Server: cals.client, Copy: st, Log: logger, Changed: func() {
+			cals.changed(calendar.Result{}) // for the other open pages
+			r.calendars.Start()
+		}}
 	}
 	r.runner = syncer.NewRunner(ctx, func(ctx context.Context) (syncer.Result, error) {
 		res, err := mailSync(ctx)
@@ -148,6 +153,7 @@ func startAccount(ctx context.Context, acct accounts.Account, cfg config.Config,
 		Sync:       r.runner,
 		Older:      r.older,
 		Stats:      r.counter,
+		Calendar:   calendarWriter,
 
 		SearchServer: searchServer(acct.IMAP, st, acct.ID, logger),
 	}
@@ -176,7 +182,7 @@ func (r *accountRun) stop() {
 		<-r.watchDone // the watcher may still ask for a sync; after this it cannot
 		r.runner.Wait()
 		if r.calendars != nil {
-			r.calendars.Wait() // only a sync of the mail starts one
+			r.calendars.Wait() // none begins any more: the context is over
 		}
 		for name, p := range map[string]*pool.Single[*imap.Client]{
 			"changes": r.actions, "attachments": r.download, "stats": r.stats, "syncs": r.syncs,

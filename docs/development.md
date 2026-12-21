@@ -13,8 +13,8 @@ internal/
   mail/           parses raw messages (MIME, encodings, attachments)
   store/          Postgres access and migrations
   syncer/         copies a mailbox into the database
-  caldav/         CalDAV client: lists calendars, what changed in them, events
-  calendar/       reads events (time zones, repeats), copies calendars into the database
+  caldav/         CalDAV client: lists calendars, what changed in them, reads and writes events
+  calendar/       reads and edits events (time zones, repeats), copies calendars into the database
   auth/           passwords, session tokens and the setup code for the first user
   accounts/       adds mail accounts: guesses servers, checks the login
   secret/         encrypts the passwords of added accounts
@@ -132,6 +132,7 @@ attributes:
 | `sender-search-link` | "all mail from this sender" next to From |
 | `toast-notice`, `toast-warning`, `toast-error` | a toast at the bottom right; inside it `toast-text`, `toast-close-button` and `toast-progress` |
 | `home-mailbox-card`, `home-add-account-button` | the cards on the start page |
+| `calendar-event`, `event-edit-button`, `event-delete-button`, `event-locked` | an event in the calendar's list, the buttons in it once it is open, and in place of them why it cannot be changed |
 | `account-card`, `account-remove-button`, `account-move-up-button`, `account-move-down-button`, `account-save-sent` | an account on the Accounts page; the last is its "Keep a copy of sent mail in Sent" box |
 | `user-card`, `user-reset-password-button`, `user-remove-button` | a user on the Users page; `data-username` is their name |
 

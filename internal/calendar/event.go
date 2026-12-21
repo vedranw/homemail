@@ -1,6 +1,6 @@
 // Package calendar reads the events of calendars: what they say, when they
-// take place, repeats included, and it copies them from the server into the
-// database (Sync).
+// take place, repeats included. It copies them from the server into the
+// database (Sync), and makes, changes and deletes them there (Writer).
 //
 // Events come in the iCalendar format (RFC 5545). Anyone may have written
 // them, since an invitation puts an event into a stranger's calendar, so
@@ -42,6 +42,11 @@ type event struct {
 	zone   zone
 	allDay bool
 	length time.Duration // exact; whole days if allDay
+	end    *when         // as it is written, if it is
+	guests bool          // others are invited, or the user is by somebody else
+
+	// The names of the zones of start and end, as they are written (TZID).
+	startID, endID string
 
 	repeat *rrule.ROption // the rule (RRULE), or nil
 	extra  []when         // occurrences besides the rule's (RDATE)
@@ -114,8 +119,11 @@ func readEvent(p ical.Props, zs zones) (*event, error) {
 		return nil, errors.New("read event: no beginning")
 	}
 	e.start, e.zone, e.allDay = start[0].wall, start[0].zone, start[0].date
+	e.startID = p.Get("DTSTART").Params.Get("TZID")
+	e.guests = len(p.Values("ATTENDEE")) > 0
 
 	if end := times(p, "DTEND", zs); len(end) > 0 {
+		e.end, e.endID = &end[0], p.Get("DTEND").Params.Get("TZID")
 		if e.allDay {
 			e.length = end[0].wall.Sub(e.start)
 		} else {
@@ -336,6 +344,7 @@ func (o object) occurrences(from, to time.Time, reader *time.Location) []Occurre
 			End:         end.In(reader),
 			AllDay:      e.allDay,
 			Repeats:     repeats,
+			Guests:      e.guests,
 		})
 	}
 

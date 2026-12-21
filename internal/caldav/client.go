@@ -1,11 +1,11 @@
-// Package caldav reads calendars from a CalDAV server (RFC 4791), the
-// protocol Google, iCloud, Fastmail, Nextcloud and others share.
+// Package caldav reads and writes calendars on a CalDAV server (RFC 4791),
+// the protocol Google, iCloud, Fastmail, Nextcloud and others share.
 //
 // CalDAV is HTTP with a few methods more. PROPFIND asks for properties of
 // what is at an address, or with "Depth: 1" of everything one level below;
 // REPORT asks a calendar a question. Both take and answer XML. An event is
 // a file at an address of its own (its href), in the iCalendar format, and
-// its ETag changes with every version.
+// its ETag changes with every version. PUT writes one and DELETE removes it.
 package caldav
 
 import (
@@ -35,6 +35,15 @@ const (
 
 // ErrRefused means the server did not accept the login.
 var ErrRefused = errors.New("the calendar server refused the login")
+
+// Why an event could not be written.
+var (
+	// ErrChanged means the server has another version than the one to be
+	// replaced: somebody changed the event in the meantime.
+	ErrChanged = errors.New("the event was changed on the calendar server")
+	// ErrGone means the event to be replaced is no longer there.
+	ErrGone = errors.New("the event is no longer on the calendar server")
+)
 
 // StatusError is an answer other than the one hoped for.
 type StatusError struct {
@@ -341,6 +350,88 @@ func (c *Client) Get(ctx context.Context, calendarURL string, hrefs []string) (f
 	return found, gone, err
 }
 
+// Create writes a new object into the calendar. name is what it is called
+// there, without a slash; Google wants the event's UID and ".ics". It
+// returns the object's href, which the server may have chosen itself.
+func (c *Client) Create(ctx context.Context, calendarURL, name string, data []byte) (href string, err error) {
+	at, err := c.calendar(calendarURL)
+	if err != nil {
+		return "", err
+	}
+	at = at.JoinPath(name)
+	// Only if there is nothing at that address yet.
+	resp, err := c.write(ctx, http.MethodPut, at, http.Header{"If-None-Match": {"*"}}, data)
+	if err != nil {
+		return "", err
+	}
+	if to := resp.Get("Location"); to != "" {
+		if u, err := c.resolve(at, to); err == nil {
+			at = u
+		}
+	}
+	return at.EscapedPath(), nil
+}
+
+// Update writes a new version of an object in the place of the one with
+// this etag. Its error is ErrChanged if the server has another by now, and
+// ErrGone if it has none.
+func (c *Client) Update(ctx context.Context, calendarURL string, old Ref, data []byte) error {
+	_, err := c.replace(ctx, http.MethodPut, calendarURL, old, data)
+	return err
+}
+
+// Delete deletes the object, if it is still the version with this etag;
+// else the error is ErrChanged. One that is gone already is no error.
+func (c *Client) Delete(ctx context.Context, calendarURL string, old Ref) error {
+	_, err := c.replace(ctx, http.MethodDelete, calendarURL, old, nil)
+	if errors.Is(err, ErrGone) {
+		return nil
+	}
+	return err
+}
+
+func (c *Client) replace(ctx context.Context, method, calendarURL string, old Ref, data []byte) (http.Header, error) {
+	at, err := c.calendar(calendarURL)
+	if err != nil {
+		return nil, err
+	}
+	if at, err = c.resolve(at, old.Href); err != nil {
+		return nil, err
+	}
+	// A weak ETag (W/"...") never matches in If-Match. Proxies that compress
+	// the answers make them out of strong ones.
+	match := strings.TrimPrefix(old.ETag, "W/")
+	if match == "" {
+		match = "*" // whichever version is there
+	}
+	return c.write(ctx, method, at, http.Header{"If-Match": {match}}, data)
+}
+
+// write sends a request that changes one object, and returns the header of
+// the answer.
+func (c *Client) write(ctx context.Context, method string, at *url.URL, header http.Header, data []byte) (http.Header, error) {
+	if data != nil {
+		header.Set("Content-Type", "text/calendar; charset=utf-8")
+	}
+	resp, err := c.do(ctx, method, at, header, data)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10)) // so that the connection can be used again
+	switch resp.StatusCode {
+	case http.StatusOK, http.StatusCreated, http.StatusNoContent:
+		return resp.Header, nil
+	case http.StatusUnauthorized:
+		return nil, ErrRefused
+	case http.StatusPreconditionFailed:
+		return nil, ErrChanged
+	case http.StatusNotFound, http.StatusGone:
+		return nil, ErrGone
+	}
+	return nil, &StatusError{Method: method, Code: resp.StatusCode}
+}
+
 // calendar parses the address of a calendar, as Calendars gave it.
 func (c *Client) calendar(s string) (*url.URL, error) {
 	return c.resolve(c.base, s)
@@ -392,7 +483,11 @@ func (c *Client) multistatus(ctx context.Context, method string, at *url.URL, de
 	if err := xml.NewEncoder(&buf).Encode(body); err != nil {
 		return nil, fmt.Errorf("calendar request: %w", err)
 	}
-	resp, err := c.do(ctx, method, at, depth, buf.Bytes())
+	header := http.Header{"Content-Type": {"application/xml; charset=utf-8"}}
+	if depth != "" {
+		header.Set("Depth", depth)
+	}
+	resp, err := c.do(ctx, method, at, header, buf.Bytes())
 	if err != nil {
 		return nil, err
 	}
@@ -417,18 +512,15 @@ func (c *Client) multistatus(ctx context.Context, method string, at *url.URL, de
 
 // do sends the request, and again to where the server redirects it, if that
 // is on the same server.
-func (c *Client) do(ctx context.Context, method string, at *url.URL, depth string, body []byte) (*http.Response, error) {
+func (c *Client) do(ctx context.Context, method string, at *url.URL, header http.Header, body []byte) (*http.Response, error) {
 	for range maxRedirects + 1 {
 		req, err := http.NewRequestWithContext(ctx, method, at.String(), bytes.NewReader(body))
 		if err != nil {
 			return nil, errors.New("calendar request: unusable address")
 		}
-		req.SetBasicAuth(c.server.Username, c.server.Password)
-		req.Header.Set("Content-Type", "application/xml; charset=utf-8")
+		req.Header = header.Clone()
 		req.Header.Set("User-Agent", "HomeMail")
-		if depth != "" {
-			req.Header.Set("Depth", depth)
-		}
+		req.SetBasicAuth(c.server.Username, c.server.Password)
 		resp, err := c.http.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("calendar server: %s: %w", method, withoutURL(err))

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -118,5 +119,38 @@ func TestCalendars(t *testing.T) {
 	var n int
 	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM calendar_events WHERE calendar_id = $1`, bobs.ID).Scan(&n); err != nil || n != 0 {
 		t.Errorf("%d events of a removed account left, %v", n, err)
+	}
+}
+
+func TestGetEvent(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	account, err := s.UpsertAccount(ctx, "jane@example.com", "imap.gmail.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cals, err := s.SaveCalendars(ctx, account, []CalendarInfo{{URL: "/j", Name: "Jane", ReadOnly: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 21, 9, 0, 0, 0, time.UTC)
+	if err := s.SaveEvents(ctx, cals[0].ID, []EventData{{Href: "/j/1", ETag: "v1", ICS: []byte("one"), Start: at, End: at}}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.EventsBetween(ctx, []int64{account}, at, at.Add(time.Hour))
+	if err != nil || len(list) != 1 || list[0].Href != "/j/1" || list[0].ETag != "v1" {
+		t.Fatalf("EventsBetween = %+v, %v", list, err)
+	}
+
+	e, c, err := s.GetEvent(ctx, list[0].ID)
+	if err != nil || e.CalendarID != cals[0].ID || e.Href != "/j/1" || e.ETag != "v1" || string(e.ICS) != "one" ||
+		c.AccountID != account || c.URL != "/j" || !c.ReadOnly {
+		t.Errorf("GetEvent = %+v in %+v, %v", e, c, err)
+	}
+	if _, _, err := s.GetEvent(ctx, list[0].ID+100); !errors.Is(err, ErrNotFound) {
+		t.Errorf("GetEvent of none: %v, want ErrNotFound", err)
+	}
+	if _, err := s.GetCalendar(ctx, cals[0].ID+100); !errors.Is(err, ErrNotFound) {
+		t.Errorf("GetCalendar of none: %v, want ErrNotFound", err)
 	}
 }

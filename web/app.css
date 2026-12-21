@@ -2849,6 +2849,81 @@ button.news-unsub {
   margin-right: 0.4rem;
 }
 
+.calendar-more .event-actions {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.6rem;
+}
+
+.event-actions button,
+#event-new {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+/* The form for an event. */
+.event-all-day {
+  display: inline-flex;
+  gap: 0.4rem;
+  align-items: center;
+  justify-self: start;
+  cursor: pointer;
+}
+
+.event-all-day input {
+  width: auto;
+  margin: 0;
+}
+
+/* Two lines, for the beginning and the end: what it is, the day, the hour. */
+.event-when {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.event-when span {
+  grid-column: 1;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.event-when [type="date"] {
+  grid-column-start: 2;
+}
+
+.event-when [type="date"]:has(+ [hidden]) {
+  grid-column-end: -1; /* whole days have no hour beside them */
+}
+
+/* On a phone the day and the hour need the whole line. */
+@media (max-width: 480px) {
+  .event-when {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+  }
+
+  .event-when span {
+    grid-column: 1 / -1;
+    margin-bottom: -0.25rem;
+  }
+
+  .event-when [type="date"] {
+    grid-column-start: 1;
+  }
+}
+
+.modal label.field select,
+.modal label.field textarea {
+  width: 100%;
+  color: var(--fg);
+  font-size: 1rem;
+}
+
+.modal label.field textarea {
+  resize: vertical;
+}
+
 /* As it was written, line by line. */
 .calendar-about {
   white-space: pre-wrap;

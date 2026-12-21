@@ -23,6 +23,9 @@ type Occurrence struct {
 	Start, End time.Time
 	AllDay     bool
 	Repeats    bool // one of several
+	Guests     bool // others are invited, or the user is by somebody else
+
+	Version string // of the stored event: changes with every change of it
 }
 
 // List returns what takes place between from and to, at least partly, in
@@ -37,7 +40,7 @@ func List(events []store.CalendarEvent, from, to time.Time, reader *time.Locatio
 			continue
 		}
 		for _, o := range found {
-			o.EventID, o.CalendarID = e.ID, e.CalendarID
+			o.EventID, o.CalendarID, o.Version = e.ID, e.CalendarID, e.ETag
 			list = append(list, o)
 		}
 	}

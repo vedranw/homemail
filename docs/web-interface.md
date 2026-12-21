@@ -188,9 +188,22 @@ and which calendar it is in. ↻ marks one that repeats. With more than one
 calendar, their names are under the days, and a click hides or shows one;
 this browser remembers which are hidden.
 
+**New event** at the top opens a form: the title, whether it takes whole days,
+when it begins and ends, the calendar (the last one you used, if you have
+more than one), the place and a description. It begins with the day chosen
+above. When you move the beginning, the end moves along. How the dates and
+hours are written there is up to the browser and its language.
+
+An opened event has **Edit** and **Delete**. Both change the account's own
+calendar, so your phone and Google Calendar show it too. If the event was
+changed elsewhere in the meantime, nothing is overwritten: the panel shows it
+as it is now, and you can open it again. An event that repeats or has guests
+says that it cannot be changed here yet, one in a calendar you can only read,
+such as holidays, has no buttons. An event cannot be moved to another
+calendar here.
+
 The calendar is copied after every sync of the mail, so what you change in
-Google Calendar shows here within minutes, also while the panel is open.
-Events can only be read so far: make and change them in Google Calendar. How
+Google Calendar shows here within minutes, also while the panel is open. How
 it works is in [How it works](how-it-works.md#calendars).
 
 ## The start page

@@ -32,8 +32,9 @@ type MailboxSynced struct {
 	Removed int    `json:"removed"`
 }
 
-// CalendarSynced is the Data of a "calendar" event: a sync changed events in
-// the account's calendars.
+// CalendarSynced is the Data of a "calendar" event: events in the account's
+// calendars changed. The counts are those of a sync, and 0 when an event was
+// changed here.
 type CalendarSynced struct {
 	Account int64 `json:"account"` // the id of the account the calendars are in
 	Saved   int   `json:"saved"`   // new or changed

@@ -3027,6 +3027,7 @@ function drawCalendar(focus = null) {
     ...(wholeYear ? Array.from({ length: 12 }, (_, month) => smallMonth(year, month)) : [monthGrid(year, cal.month ?? cal.day.getMonth(), false)]),
   );
 
+  $("event-new").hidden = writableCalendars().length === 0;
   $("calendar-list").hidden = cal.calendars.length < 2;
   $("calendar-list").replaceChildren(
     ...cal.calendars.map((c) => {
@@ -3215,9 +3216,28 @@ function eventItem(e, day, opened) {
       e.location ? el("p", {}, ...withLinks(e.location)) : "",
       about ? el("p", { class: "calendar-about" }, ...withLinks(about)) : "",
       el("p", { class: "muted" }, el("span", { class: "calendar-dot" }), name),
+      ...eventActions(e, key),
     ),
   );
   return calendarColor(item, e.calendar);
+}
+
+// eventActions is what can be done with an event, or why nothing can.
+function eventActions(e, key) {
+  if (!writableCalendars().some((c) => c.id === e.calendar)) {
+    return []; // holidays, or somebody else's
+  }
+  if (e.repeats || e.guests) {
+    return [el("p", { class: "muted", "data-testid": "event-locked" }, t(e.repeats ? "error.event_repeats" : "error.event_guests"))];
+  }
+  return [
+    el(
+      "p",
+      { class: "event-actions" },
+      el("button", { type: "button", "data-key": `edit-${key}`, "data-testid": "event-edit-button", onclick: () => openEventDialog(e) }, icon("edit"), t("event.edit")),
+      el("button", { type: "button", "data-testid": "event-delete-button", onclick: () => deleteEvent(e) }, icon("trash"), t("event.delete")),
+    ),
+  ];
 }
 
 // eventTime is when the event is on that day. Of one over several days the
@@ -3416,6 +3436,228 @@ $("calendar").addEventListener("keydown", (event) => {
     closeCalendar();
   }
 });
+
+// --- A new event, or one to change --------------------------------------------
+
+// What the event dialog was last opened for: event, null for a new one;
+// before, the form as it was opened, to send only what changed; and start,
+// the beginning last put in, by which the end moves along.
+let eventEdit = null;
+
+function writableCalendars() {
+  return cal.calendars.filter((c) => !c.read_only);
+}
+
+// openEventDialog opens the form with the event in it, or for a new one: on
+// the chosen day, at the next full hour if that is today.
+function openEventDialog(e = null) {
+  const now = new Date();
+  const today = dayKey(cal.day) === dayKey(now);
+  let start = new Date(cal.day.getFullYear(), cal.day.getMonth(), cal.day.getDate(), today ? now.getHours() + 1 : 9);
+  let end = new Date(start.getTime() + 3600 * 1000);
+  if (e) {
+    // The form has the last day, not the one after it.
+    [start, end] = [e.start, e.all_day ? e.last : e.end];
+  }
+  $("event-form").reset();
+  $("event-dialog-title").textContent = t(e ? "event.editTitle" : "event.new");
+  $("event-title").value = e?.title ?? "";
+  $("event-location").value = e?.location ?? "";
+  $("event-description").value = plainText(e?.description ?? "");
+  $("event-all-day").checked = e?.all_day ?? false;
+  putEventTime("start", start);
+  putEventTime("end", end);
+  if (e?.all_day) {
+    // For when it gets an hour after all.
+    $("event-start-time").value = "09:00";
+    $("event-end-time").value = "10:00";
+  }
+  showEventTimes();
+
+  const calendars = writableCalendars();
+  const severalAccounts = new Set(calendars.map((c) => c.account)).size > 1;
+  $("event-calendar-field").hidden = e !== null || calendars.length < 2;
+  $("event-calendar").replaceChildren(
+    ...calendars.map((c) => {
+      const account = state.accounts.find((a) => a.id === c.account);
+      return el("option", { value: String(c.id) }, severalAccounts && account ? `${c.name} (${account.email})` : c.name);
+    }),
+  );
+  // The one the last new event went into, if it is still there.
+  const last = readSetting("eventCalendar", 0);
+  $("event-calendar").value = String(calendars.some((c) => c.id === last) ? last : calendars[0]?.id);
+
+  $("event-error").hidden = true;
+  $("event-fields").disabled = false;
+  eventEdit = { event: e, before: eventForm(), start: eventMoment("start") };
+  $("event-dialog").showModal();
+  $("event-title").focus();
+}
+
+function putEventTime(which, date) {
+  document.getElementById(`event-${which}-date`).value = dayKey(date);
+  document.getElementById(`event-${which}-time`).value = clockTime(date);
+}
+
+// eventMoment is the beginning or the end in the form as a Date, or null
+// while it is not filled in. Of whole days it is midnight.
+function eventMoment(which) {
+  const day = document.getElementById(`event-${which}-date`).value;
+  const time = document.getElementById(`event-${which}-time`).value;
+  if (!day || (!time && !$("event-all-day").checked)) {
+    return null;
+  }
+  const date = dayOfKey(day);
+  if (!$("event-all-day").checked) {
+    date.setHours(...time.split(":").map(Number));
+  }
+  return date;
+}
+
+// showEventTimes hides the hours of an event that takes whole days. A field
+// that is disabled need not be filled in.
+function showEventTimes() {
+  for (const field of [$("event-start-time"), $("event-end-time")]) {
+    field.hidden = $("event-all-day").checked;
+    field.disabled = $("event-all-day").checked;
+  }
+}
+
+// eventForm is what the form says, as the API takes it. Its times are null
+// while they are not filled in.
+function eventForm() {
+  const allDay = $("event-all-day").checked;
+  const [start, end] = [eventMoment("start"), eventMoment("end")];
+  const text = (date) => date && (allDay ? dayKey(date) : date.toISOString());
+  return {
+    title: $("event-title").value.trim(),
+    location: $("event-location").value.trim(),
+    description: $("event-description").value.trim(),
+    all_day: allDay,
+    start: text(start),
+    end: text(allDay && end ? addDays(end, 1) : end),
+  };
+}
+
+// When the beginning moves, the end moves along, so the event stays as long
+// as it was.
+function moveEventEnd() {
+  const [start, end] = [eventMoment("start"), eventMoment("end")];
+  if (!start || !end) {
+    return;
+  }
+  const by = start - eventEdit.start;
+  eventEdit.start = start;
+  if ($("event-all-day").checked) {
+    // By days, since one of them may have 23 hours or 25.
+    $("event-end-date").value = dayKey(addDays(end, Math.round(by / 86400000)));
+  } else {
+    putEventTime("end", new Date(end.getTime() + by));
+  }
+}
+
+function eventError(text) {
+  $("event-error").textContent = text;
+  $("event-error").hidden = false;
+}
+
+$("event-new").addEventListener("click", () => openEventDialog());
+$("event-cancel").addEventListener("click", () => $("event-dialog").close());
+$("event-dialog-close").addEventListener("click", () => $("event-dialog").close());
+$("event-start-date").addEventListener("change", moveEventEnd);
+$("event-start-time").addEventListener("change", moveEventEnd);
+$("event-all-day").addEventListener("change", () => {
+  showEventTimes();
+  eventEdit.start = eventMoment("start") ?? eventEdit.start;
+});
+
+$("event-form").addEventListener("submit", async (submit) => {
+  submit.preventDefault();
+  const edit = eventEdit;
+  const { event, before } = edit;
+  // The dialog may be closed, or open for another event, by the time the
+  // server answers.
+  const open = () => $("event-dialog").open && eventEdit === edit;
+  const form = eventForm();
+  if (form.end < form.start || (form.all_day && form.end === form.start)) {
+    eventError(t("error.event_ends_before"));
+    return;
+  }
+  const body = {};
+  for (const name of ["title", "location", "description"]) {
+    if (event ? form[name] !== before[name] : form[name]) {
+      body[name] = form[name];
+    }
+  }
+  if (!event || form.start !== before.start || form.end !== before.end || form.all_day !== before.all_day) {
+    Object.assign(body, { start: form.start, end: form.end, all_day: form.all_day, tz: timeZone });
+  }
+  if (event && Object.keys(body).length === 0) {
+    $("event-dialog").close();
+    return;
+  }
+  const calendar = event?.calendar ?? Number($("event-calendar").value);
+  $("event-error").hidden = true;
+  $("event-fields").disabled = true;
+  try {
+    if (event) {
+      await send("PATCH", `/api/calendar/events/${event.event}`, { ...body, version: event.version });
+    } else {
+      await send("POST", "/api/calendar/events", { ...body, calendar });
+    }
+  } catch (err) {
+    // The form may be about an event that is no more, or not like that.
+    const outdated = event && ["event_changed", "event_not_found"].includes(err.body?.code);
+    if (open() && !outdated) {
+      $("event-fields").disabled = false;
+      eventError(err.message);
+      return;
+    }
+    if (open()) {
+      $("event-dialog").close();
+    }
+    showError(err);
+    showCalendar(true).catch(showError);
+    return;
+  }
+  if (open()) {
+    $("event-dialog").close();
+  }
+  if (!event) {
+    saveSetting("eventCalendar", calendar);
+  }
+  showNotice(t(event ? "event.saved" : "event.created"));
+  // The calendar shows it, wherever it went.
+  if (cal.hidden.delete(calendar)) {
+    saveSetting("hiddenCalendars", [...cal.hidden]);
+  }
+  const { first, last } = readEvent({ event: 0, ...form });
+  const [from, to] = calendarSpan();
+  if (first >= to || last < from) {
+    Object.assign(cal, { view: cal.view === "year" ? "days7" : cal.view, day: first, month: null, onlyDay: false });
+  }
+  await showCalendar(true).catch(showError);
+});
+
+async function deleteEvent(e) {
+  const sure = await ask({
+    title: t("event.deleteTitle", { title: e.title || t("calendar.noTitle") }),
+    text: t("event.deleteText"),
+    ok: t("event.delete"),
+    okIcon: "trash",
+    danger: true,
+  });
+  if (!sure) {
+    return;
+  }
+  try {
+    await send("DELETE", `/api/calendar/events/${e.event}?${new URLSearchParams({ version: e.version })}`);
+    showNotice(t("event.deleted"));
+  } catch (err) {
+    showError(err);
+  }
+  await showCalendar(true).catch(showError);
+}
 
 // --- The clock at the bottom right -------------------------------------------
 //
@@ -4847,9 +5089,10 @@ function showLogin() {
   $("mailbox-nav").replaceChildren();
   state.mailboxes = [];
   state.blocked = [];
-  for (const dialog of [$("block-dialog"), $("blocked-dialog")]) {
+  for (const dialog of [$("block-dialog"), $("blocked-dialog"), $("event-dialog")]) {
     dialog.close();
   }
+  $("event-form").reset();
   $("blocked-list").replaceChildren();
   setCalendar(false);
   cal.gen += 1; // events still on their way are not for the next user
