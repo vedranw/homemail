@@ -26,8 +26,9 @@ const maxLen = 254
 // domainName is a domain of at least two parts, in any script.
 var domainName = regexp.MustCompile(`^[\p{L}\p{N}_-]+(\.[\p{L}\p{N}_-]+)+$`)
 
-// mailProviders are domains anyone can get an address at. Those that exist
-// under many endings (yahoo.fr, hotmail.it) are in providerNames.
+// mailProviders are domains anyone can get an address at, also below them.
+// Those that exist under many endings (yahoo.fr, hotmail.it) are in
+// providerNames.
 var mailProviders = []string{
 	"gmail.com", "googlemail.com", "live.com", "msn.com", "passport.com",
 	"icloud.com", "me.com", "mac.com", "aol.com", "ymail.com", "rocketmail.com",
@@ -39,6 +40,14 @@ var mailProviders = []string{
 	"seznam.cz", "wp.pl", "o2.pl", "onet.pl", "interia.pl", "telefonica.net", "terra.es",
 	"comcast.net", "verizon.net", "att.net", "btinternet.com", "bluewin.ch",
 	"net.hr", "inet.hr", "t-com.hr", "vip.hr", "email.t-com.hr", "siol.net",
+
+	// Relays that hide an address behind one of their own: the mail of every
+	// shop and service someone gave it to comes from there. Sign in with
+	// Apple (privaterelay.appleid.com; its newer private.icloud.com is under
+	// icloud.com), Firefox Relay, addy.io, SimpleLogin, Proton Pass, 33mail.
+	"appleid.com", "mozmail.com", "relay.firefox.com", "anonaddy.com", "anonaddy.me", "addy.io",
+	"simplelogin.com", "simplelogin.co", "simplelogin.fr", "aleeas.com", "slmail.me", "8alias.com",
+	"passmail.net", "33mail.com",
 }
 
 var providerNames = []string{"hotmail", "outlook", "yahoo", "gmx", "yandex"}
@@ -69,10 +78,25 @@ func Parse(s string) (string, error) {
 		return "", ErrShared
 	}
 	name, _, _ := strings.Cut(registered, ".")
-	if slices.Contains(mailProviders, registered) || slices.Contains(mailProviders, s) || slices.Contains(providerNames, name) {
+	if shared(s) || slices.Contains(providerNames, name) {
 		return "", ErrShared
 	}
 	return s, nil
+}
+
+// shared says whether domain is one of mailProviders or below one, such as
+// x.relay.firefox.com.
+func shared(domain string) bool {
+	for {
+		if slices.Contains(mailProviders, domain) {
+			return true
+		}
+		_, parent, ok := strings.Cut(domain, ".")
+		if !ok {
+			return false
+		}
+		domain = parent
+	}
 }
 
 // DomainOf returns the domain to offer for blocking everyone where addr is
@@ -80,8 +104,8 @@ func Parse(s string) (string, error) {
 // "" if there is none, or if the domain is shared (see ErrShared).
 func DomainOf(addr string) string {
 	_, host, ok := strings.Cut(strings.ToLower(addr), "@")
-	if !ok {
-		return ""
+	if !ok || shared(host) {
+		return "" // not firefox.com for a mask at relay.firefox.com
 	}
 	registered, err := publicsuffix.EffectiveTLDPlusOne(host)
 	if err != nil {

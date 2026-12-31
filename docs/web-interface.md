@@ -87,7 +87,8 @@ to the spam mailbox.
 
 **Block sender**, next to the sender's address, sends their mail to Spam from
 now on: of that one address, or of everyone at its domain (not offered where
-anyone can have an address, such as gmail.com). Unless you untick it, what the
+anyone can have an address, such as gmail.com, nor for relays such as Sign in
+with Apple, which pass on the mail of many senders). Unless you untick it, what the
 inbox holds of them goes there too. Nothing is deleted, and it counts for all
 your accounts. For a blocked sender the button is Unblock sender. **Blocked
 senders** in the menu under your name lists them, unblocks them, and takes an

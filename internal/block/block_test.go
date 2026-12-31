@@ -22,6 +22,12 @@ func TestParse(t *testing.T) {
 		{"yahoo.co.uk", "", ErrShared},
 		{"outlook.com", "", ErrShared},
 		{"co.uk", "", ErrShared},
+		{"appleid.com", "", ErrShared},
+		{"privaterelay.appleid.com", "", ErrShared},
+		{"jane.mozmail.com", "", ErrShared},
+		{"relay.firefox.com", "", ErrShared},
+		{"firefox.com", "firefox.com", nil}, // Mozilla itself
+		{"hello_at_shop_com_x1@privaterelay.appleid.com", "hello_at_shop_com_x1@privaterelay.appleid.com", nil},
 		{"", "", ErrInvalid},
 		{"@", "", ErrInvalid},
 		{"com", "", ErrInvalid},
@@ -61,14 +67,19 @@ func TestMatches(t *testing.T) {
 
 func TestDomainOf(t *testing.T) {
 	for addr, want := range map[string]string{
-		"News@Mail.Example.com": "example.com",
-		"shop@example.co.uk":    "example.co.uk",
-		"jane@gmail.com":        "",
-		"jane@mail.yahoo.co.uk": "",
-		"root@localhost":        "",
-		"root@[192.0.2.1]":      "",
-		"nobody":                "",
-		"":                      "",
+		"News@Mail.Example.com":                         "example.com",
+		"shop@example.co.uk":                            "example.co.uk",
+		"jane@gmail.com":                                "",
+		"jane@mail.yahoo.co.uk":                         "",
+		"hello_at_shop_com_x1@privaterelay.appleid.com": "",
+		"shop_x1@private.icloud.com":                    "",
+		"mask@relay.firefox.com":                        "",
+		"mask@jane.mozmail.com":                         "",
+		"news@mozilla.org":                              "mozilla.org",
+		"root@localhost":                                "",
+		"root@[192.0.2.1]":                              "",
+		"nobody":                                        "",
+		"":                                              "",
 	} {
 		if got := DomainOf(addr); got != want {
 			t.Errorf("DomainOf(%q) = %q, want %q", addr, got, want)

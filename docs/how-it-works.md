@@ -174,7 +174,10 @@ sender back to INBOX does not last: to get their mail again, unblock them.
 The web interface offers that when you move one there.
 
 Domains where anyone can have an address, such as `gmail.com`, cannot be
-blocked whole, and neither can your own addresses. Since the server does the
+blocked whole, and neither can your own addresses. Nor can relays that hide
+an address behind one of their own, such as Sign in with Apple
+(`privaterelay.appleid.com`) or Firefox Relay (`mozmail.com`): the mail of
+every shop someone gave such an address comes from there. Since the server does the
 moving, another mail program may show the message, and notify you of it, in
 the seconds before. The `sync` command moves nothing; the server does, after
 its next sync.
