@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -152,5 +153,59 @@ func TestGetEvent(t *testing.T) {
 	}
 	if _, err := s.GetCalendar(ctx, cals[0].ID+100); !errors.Is(err, ErrNotFound) {
 		t.Errorf("GetCalendar of none: %v, want ErrNotFound", err)
+	}
+}
+
+func TestEventsWithUID(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	account, err := s.UpsertAccount(ctx, "jane@example.com", "imap.gmail.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := s.UpsertAccount(ctx, "bob@example.com", "imap.gmail.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cals, err := s.SaveCalendars(ctx, account, []CalendarInfo{{URL: "/j/holidays", Name: "Holidays", ReadOnly: true}, {URL: "/j/home", Name: "Jane"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	byURL := map[string]int64{}
+	for _, c := range cals {
+		byURL[c.URL] = c.ID
+	}
+	bobs, err := s.SaveCalendars(ctx, other, []CalendarInfo{{URL: "/b", Name: "Bob"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2027, 1, 5, 11, 0, 0, 0, time.UTC)
+	long := "UID:" + strings.Repeat("x", 70) + "@google.com"
+	event := func(href, uid string) EventData {
+		return EventData{Href: href, ETag: "v1", ICS: []byte("BEGIN:VEVENT\r\n" + uid + "\r\nEND:VEVENT\r\n"), Start: at, End: at}
+	}
+	// A long UID goes on over the next line, after 75 bytes.
+	folded := long[:75] + "\r\n " + long[75:]
+	if err := s.SaveEvents(ctx, byURL["/j/home"], []EventData{event("/j/home/1", "UID:lunch@example.com"), event("/j/home/2", folded)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveEvents(ctx, byURL["/j/holidays"], []EventData{event("/j/holidays/1", "UID:lunch@example.com")}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveEvents(ctx, bobs[0].ID, []EventData{event("/b/1", "UID:lunch@example.com")}); err != nil {
+		t.Fatal(err)
+	}
+
+	list, err := s.EventsWithUID(ctx, account, "lunch@example.com")
+	if err != nil || len(list) != 2 || list[0].Href != "/j/home/1" || list[1].Href != "/j/holidays/1" {
+		t.Errorf("EventsWithUID = %+v, %v; want Jane's two, the one that can be changed first", list, err)
+	}
+	if list, err := s.EventsWithUID(ctx, account, strings.TrimPrefix(long, "UID:")); err != nil || len(list) != 1 || list[0].Href != "/j/home/2" {
+		t.Errorf("a long UID: %+v, %v", list, err)
+	}
+	for _, uid := range []string{"", "dinner@example.com"} {
+		if list, err := s.EventsWithUID(ctx, account, uid); err != nil || len(list) != 0 {
+			t.Errorf("EventsWithUID(%q) = %+v, %v", uid, list, err)
+		}
 	}
 }

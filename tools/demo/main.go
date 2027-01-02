@@ -180,6 +180,7 @@ type message struct {
 	body                            string
 	files                           []file
 	seen, starred                   bool
+	invite                          *event // an invitation to it, in the mail
 }
 
 // file is an attachment: a name and that many zero bytes.
@@ -194,6 +195,15 @@ func (m message) raw(id string, now time.Time) []byte {
 	fmt.Fprintf(&b, "From: %s <%s>\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMessage-ID: <demo.%s@example.com>\r\nMIME-Version: 1.0\r\n",
 		m.fromName, m.fromAddr, m.to, m.subject, now.Add(-m.ago).Format(time.RFC1123Z), id)
 	body := strings.ReplaceAll(strings.TrimSpace(m.body), "\n", "\r\n") + "\r\n"
+	if m.invite != nil {
+		// As Google sends one: the text, and the event for calendars.
+		b.WriteString("Content-Type: multipart/alternative; boundary=part\r\n\r\n")
+		b.WriteString("--part\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n" + body)
+		b.WriteString("--part\r\nContent-Type: text/calendar; charset=utf-8; method=REQUEST\r\n\r\n")
+		b.Write(m.invite.ics(m.invite.uid, "REQUEST", now))
+		b.WriteString("--part--\r\n")
+		return b.Bytes()
+	}
 	if len(m.files) == 0 {
 		b.WriteString("Content-Type: text/plain; charset=utf-8\r\n\r\n" + body)
 		return b.Bytes()

@@ -80,7 +80,9 @@ the mail server in the background instead and answers you from its own copy.
   encrypted in the database.
 - **Calendar** beside the mail: the events of your Gmail accounts' calendars
   by day, 7 days, 30 days or year; make, change and delete events there too,
-  also ones that repeat.
+  also ones that repeat, and invite guests.
+- **Invitations** in mail show the event, who comes and who does not; answer
+  Yes, Maybe or No with one click.
 - **Start page** with a dashboard of the last 7 or 30 days: mail from people,
   newsletters (with one-click unsubscribe), notifications and spam.
 - **Command line** for everything, and a **JSON API** for your own scripts.
@@ -168,8 +170,8 @@ Every command and option is in [Commands](docs/commands.md).
 - Messages are sent as plain text: files can be attached, but there is no
   formatting (HTML) and no pictures inside the text.
 - Outlook and Hotmail accounts need OAuth, which is not done yet.
-- Calendars come with Gmail accounts only. Events with guests are shown, but
-  cannot be changed here yet.
+- Calendars come with Gmail accounts only. Reminders of events are not shown
+  yet.
 - The command line's `list` shows INBOX only; the web interface shows every
   mailbox.
 - IMAP needs implicit TLS (port 993); SMTP does both TLS (465) and STARTTLS

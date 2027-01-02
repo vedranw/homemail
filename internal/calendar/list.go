@@ -24,6 +24,10 @@ type Occurrence struct {
 	AllDay     bool
 	Repeats    bool // one of several
 	Guests     bool // others are invited, or the user is by somebody else
+	// Organizer is who invites, if anyone; People are the guests, the
+	// organizer among them too if the server writes it so (Google does).
+	Organizer *Person
+	People    []Person
 
 	ID     string  // which of several this is (Target); "" for the only one
 	Repeat *Repeat // how the event repeats; nil if it does not

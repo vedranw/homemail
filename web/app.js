@@ -1170,6 +1170,7 @@ function showMessage(m) {
   showMailboxActions(m);
   showMessageLabels(m.labels ?? []);
   showReceiptRequest(m);
+  showInvitation(m);
   $("trackers").hidden = !m.trackers;
   if (m.trackers) {
     $("trackers").textContent = t("msg.trackers", { n: m.trackers });
@@ -1271,6 +1272,184 @@ async function answerReceipt(sendIt) {
 
 $("receipt-send").addEventListener("click", () => answerReceipt(true));
 $("receipt-decline").addEventListener("click", () => answerReceipt(false));
+
+// --- Invitations ----------------------------------------------------------------
+//
+// A mail may bring an event (iTIP): an invitation, a change or the end of
+// one, or a guest's answer to the user's. The card above the text says what,
+// and for an invitation has the user's answer on three buttons. The answer
+// goes into the calendar, if the event is there, else by mail to the
+// organizer; nothing goes anywhere unless the user clicks.
+
+// showInvitation draws the card of the event the message brings, if any.
+function showInvitation(m) {
+  const inv = m.invitation;
+  const box = $("invitation");
+  box.hidden = !inv;
+  if (!inv) {
+    box.replaceChildren();
+    return;
+  }
+  const e = readEvent({ ...inv, event: 0 });
+  const cancelled = inv.cancelled || inv.method === "cancel";
+  const canAnswer = ["request", ""].includes(inv.method) && !cancelled && inv.role === "guest";
+  box.classList.toggle("cancelled", cancelled);
+  box.replaceChildren(
+    el("p", { class: "invitation-head", "data-testid": "invitation-status" }, icon("calendar"), invitationStatus(inv, cancelled)),
+    el("h3", { class: "invitation-title", "data-testid": "invitation-title" }, inv.title || t("calendar.noTitle")),
+    el("p", { "data-testid": "invitation-when" }, eventWhen(e)),
+    inv.repeats ? el("p", { class: "muted" }, icon("sync"), repeatText(inv.repeat)) : "",
+    inv.location ? el("p", {}, ...withLinks(inv.location)) : "",
+    ...peopleOf(inv),
+    inv.newer ? el("p", { class: "muted", "data-testid": "invitation-newer" }, t("invite.newer")) : "",
+    el(
+      "div",
+      { class: "invitation-actions" },
+      canAnswer ? answerButtons(inv.answer, (answer, buttons) => answerInvitation(m, answer, buttons)) : "",
+      inv.event
+        ? el("button", { type: "button", "data-testid": "invitation-show-button", onclick: () => showInCalendar(inv.event.id, e.first) }, icon("calendar"), t("invite.show"))
+        : "",
+    ),
+  );
+}
+
+// invitationStatus says what the mail is: "Invitation", "Cancelled", "Ana
+// accepted".
+function invitationStatus(inv, cancelled) {
+  if (cancelled) {
+    return t("invite.cancelled");
+  }
+  if (inv.method === "reply") {
+    const who = inv.guests[0];
+    return who ? t(`invite.replied.${answerKey(who.answer)}`, { name: personName(who) }) : t("invite.event");
+  }
+  if (inv.method === "request") {
+    return t(inv.role === "organizer" ? "invite.yours" : "invite.request");
+  }
+  return t("invite.event");
+}
+
+// answerKey is the key of the texts for an answer; one not known counts as
+// none yet.
+function answerKey(answer) {
+  return ["accepted", "tentative", "declined", "delegated"].includes(answer) ? answer : "needs-action";
+}
+
+function personName(p) {
+  return p.name || p.email;
+}
+
+// sameAddress compares addresses as Gmail does, which ignores dots and
+// what comes after + (see calendar.SameAddress).
+function sameAddress(a, b) {
+  const norm = (address) => {
+    let [local, domain] = (address ?? "").toLowerCase().split("@");
+    if (/^(gmail|googlemail)\.com$/.test(domain)) {
+      [local, domain] = [local.split("+")[0].replaceAll(".", ""), "gmail"];
+    }
+    return `${local}@${domain}`;
+  };
+  return Boolean(a && b) && norm(a) === norm(b);
+}
+
+// peopleOf is who invites and who is invited, with their answers: the
+// organizer on a line, the guests folded under how many they are and what
+// they said.
+function peopleOf({ organizer, guests = [] }) {
+  if (!organizer && guests.length === 0) {
+    return [];
+  }
+  const people = guests.filter((p) => p.answer); // a room answers nothing
+  const counts = ["accepted", "tentative", "declined", "needs-action"]
+    .map((a) => [a, people.filter((p) => answerKey(p.answer) === a).length])
+    .filter(([, n]) => n > 0)
+    .map(([a, n]) => t(`invite.count.${a}`, { n }));
+  return [
+    organizer
+      ? el("p", { "data-testid": "event-organizer", title: organizer.email }, icon("user"), t("invite.organizer", { name: personName(organizer) }))
+      : "",
+    people.length === 0
+      ? ""
+      : el(
+          "details",
+          { class: "guest-list" },
+          el("summary", { "data-testid": "guest-count" }, icon("users"), [t("invite.guests", { n: people.length }), ...counts].join(" · ")),
+          el(
+            "ul",
+            {},
+            ...guests.map((p) =>
+              el(
+                "li",
+                { title: p.email, "data-testid": "guest" },
+                el("span", { class: "guest-name" }, personName(p)),
+                sameAddress(p.email, organizer?.email) ? el("span", { class: "muted" }, t("invite.organizerTag")) : "",
+                p.answer ? el("span", { class: `guest-answer answer-${answerKey(p.answer)}`, "data-testid": "guest-answer" }, t(`answer.${answerKey(p.answer)}`)) : "",
+              ),
+            ),
+          ),
+        ),
+  ];
+}
+
+// answerButtons are Yes, Maybe and No, the user's answer pressed.
+function answerButtons(current, onAnswer) {
+  const buttons = ["accepted", "tentative", "declined"].map((a) =>
+    el("button", { type: "button", ariaPressed: String(current === a), "data-testid": `answer-${a}-button`, onclick: () => onAnswer(a, buttons) }, t(`invite.${a}`)),
+  );
+  return el("p", { class: "invite-answer", role: "group", ariaLabel: t("invite.going"), "data-testid": "invite-answer" }, el("span", {}, t("invite.going")), ...buttons);
+}
+
+// answered tells where the answer went: into the calendar, which tells the
+// organizer, or by mail.
+function answered(res, organizer) {
+  const name = organizer ? personName(organizer) : "";
+  showNotice(t(res.sent === "mail" ? "invite.sentMail" : "invite.sentCalendar", { name }));
+}
+
+async function answerInvitation(m, answer, buttons) {
+  buttons.forEach((b) => (b.disabled = true));
+  try {
+    answered(await send("POST", `/api/messages/${m.id}/invitation`, { answer }), m.invitation.organizer);
+    m.invitation.answer = answer;
+    if (state.current?.id === m.id) {
+      showInvitation(m);
+    }
+    if (cal.open) {
+      showCalendar(true).catch(showError);
+    }
+  } catch (err) {
+    showError(err);
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+  }
+}
+
+// answerEvent answers an invitation from the calendar panel.
+async function answerEvent(e, answer, buttons) {
+  buttons.forEach((b) => (b.disabled = true));
+  try {
+    answered(await send("POST", `/api/calendar/events/${e.event}/answer`, { answer, version: e.version }), e.organizer);
+  } catch (err) {
+    showError(err);
+  } finally {
+    buttons.forEach((b) => (b.disabled = false));
+  }
+  await showCalendar(true).catch(showError);
+}
+
+// showInCalendar opens the panel at the day of an event, with the event
+// open.
+function showInCalendar(id, day) {
+  Object.assign(cal, { view: "day", day, month: null, onlyDay: false, reveal: id });
+  if (cal.open) {
+    showCalendar(true).catch(showError);
+  } else {
+    if (phone.matches && !history.state?.calendar) {
+      history.pushState({ calendar: true }, "");
+    }
+    setCalendar(true);
+  }
+}
 
 // showFlags updates what depends on read and starred: the buttons, and the
 // message's line in the list. The body is not reloaded.
@@ -2826,6 +3005,7 @@ const cal = {
   hidden: new Set(readSetting("hiddenCalendars", [])), // ids of calendars
   gen: 0, // counts showCalendar calls; an answer to an older one is dropped
   drawnOn: "", // the day it was when the panel was drawn, for the mark on today
+  reveal: 0, // the id of an event to show open once, as Show in calendar asks
 };
 
 const calMonthFormat = new Intl.DateTimeFormat(dateLocale(), { month: "long", year: "numeric" });
@@ -3186,6 +3366,10 @@ function drawCalendarEvents(opened, wholeYear) {
     );
   }
   box.replaceChildren(...days);
+  if (cal.reveal) {
+    box.querySelector("details[open]")?.scrollIntoView({ block: "nearest" });
+    cal.reveal = 0;
+  }
 }
 
 // eventItem is an event on one of its days: when, what and where. A click
@@ -3196,7 +3380,7 @@ function eventItem(e, day, opened) {
   const about = plainText(e.description);
   const item = el(
     "details",
-    { class: "calendar-event", open: opened.has(key), "data-event": key, "data-testid": "calendar-event" },
+    { class: "calendar-event", open: opened.has(key) || e.event === cal.reveal, "data-event": key, "data-testid": "calendar-event" },
     el(
       "summary",
       { "data-key": `event-${key}` },
@@ -3207,6 +3391,9 @@ function eventItem(e, day, opened) {
         el("strong", {}, e.title || t("calendar.noTitle")),
         e.repeats ? el("span", { class: "muted", title: t("calendar.repeats") }, icon("sync")) : "",
         e.tentative ? el("span", { class: "tag" }, t("calendar.tentative")) : "",
+        e.role === "guest" && ["needs-action", "declined"].includes(answerKey(e.answer))
+          ? el("span", { class: "tag", "data-testid": "event-my-answer" }, t(`answer.${answerKey(e.answer)}`))
+          : "",
         e.location ? el("span", { class: "calendar-where muted" }, e.location) : "",
       ),
     ),
@@ -3217,6 +3404,7 @@ function eventItem(e, day, opened) {
       e.repeats ? el("p", { class: "muted", "data-testid": "event-repeats" }, icon("sync"), repeatText(e.repeat)) : "",
       e.location ? el("p", {}, ...withLinks(e.location)) : "",
       about ? el("p", { class: "calendar-about" }, ...withLinks(about)) : "",
+      ...(e.guests ? peopleOf({ organizer: e.organizer, guests: e.attendees }) : []),
       el("p", { class: "muted" }, el("span", { class: "calendar-dot" }), name),
       ...eventActions(e, key),
     ),
@@ -3258,7 +3446,10 @@ function eventActions(e, key) {
   if (!writableCalendars().some((c) => c.id === e.calendar)) {
     return []; // holidays, or somebody else's
   }
-  if (e.guests) {
+  if (e.role === "guest") {
+    return [answerButtons(e.answer, (answer, buttons) => answerEvent(e, answer, buttons))];
+  }
+  if (e.guests && e.role !== "organizer") {
     return [el("p", { class: "muted", "data-testid": "event-locked" }, t("error.event_guests"))];
   }
   return [
@@ -3497,6 +3688,8 @@ function openEventDialog(e = null) {
   $("event-title").value = e?.title ?? "";
   $("event-location").value = e?.location ?? "";
   $("event-description").value = plainText(e?.description ?? "");
+  $("event-guests").value = guestsOf(e).map((p) => p.email).join(", ");
+  $("event-guests").setCustomValidity("");
   $("event-all-day").checked = e?.all_day ?? false;
   putEventTime("start", start);
   putEventTime("end", end);
@@ -3652,7 +3845,37 @@ function eventForm() {
     start: text(start),
     end: text(allDay && end ? addDays(end, 1) : end),
     repeat: repeatForm(),
+    guests: $("event-guests").value,
   };
+}
+
+// guestsOf is who an event invites, for the form: without the organizer,
+// who is the user, and without rooms.
+function guestsOf(e) {
+  return (e?.attendees ?? []).filter((p) => p.answer && !sameAddress(p.email, e.organizer?.email));
+}
+
+// readGuests reads the Guests field: addresses split by commas, semicolons
+// or lines, "Ana <ana@example.com>" too. It returns null if one is not an
+// address.
+function readGuests(text, known) {
+  const guests = [];
+  for (const part of text.split(/[,;\n]+/)) {
+    const item = part.trim();
+    if (!item) {
+      continue;
+    }
+    const angle = item.match(/^(.*)<([^<>\s]+)>$/);
+    const email = (angle ? angle[2] : item).trim();
+    if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) {
+      return null;
+    }
+    if (!guests.some((g) => sameAddress(g.email, email))) {
+      const name = angle ? angle[1].trim().replace(/^"(.*)"$/, "$1") : known.find((p) => sameAddress(p.email, email))?.name ?? "";
+      guests.push({ email, name });
+    }
+  }
+  return guests;
 }
 
 // When the beginning moves, the end moves along, so the event stays as long
@@ -3718,6 +3941,17 @@ $("event-form").addEventListener("submit", async (submit) => {
   }
   if (event ? edit.repeat && JSON.stringify(form.repeat) !== JSON.stringify(before.repeat) : form.repeat.freq !== "never") {
     body.repeat = form.repeat;
+  }
+  const guests = readGuests(form.guests, guestsOf(event));
+  if (!guests) {
+    eventError(t("error.invalid_guest"));
+    $("event-guests").focus();
+    return;
+  }
+  const had = readGuests(before.guests, []) ?? [];
+  const same = guests.length === had.length && guests.every((g) => had.some((h) => sameAddress(h.email, g.email)));
+  if (event ? !same : guests.length > 0) {
+    body.guests = guests;
   }
   if (event && Object.keys(body).length === 0) {
     $("event-dialog").close();

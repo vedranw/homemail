@@ -32,8 +32,7 @@ type occurrence struct {
 	changed *part     // nil if it was not
 }
 
-// open reads an event to change it. Its errors are ErrGuests and
-// ErrNotEditable.
+// open reads an event to change it. Its error is ErrNotEditable.
 func open(ics []byte) (*draft, error) {
 	obj, err := parse(ics)
 	if err != nil {
@@ -74,11 +73,6 @@ func open(ics []byte) (*draft, error) {
 	}
 	if d.main.event == nil {
 		return nil, ErrNotEditable
-	}
-	for _, e := range obj.written {
-		if e.guests {
-			return nil, ErrGuests
-		}
 	}
 	return d, nil
 }
@@ -342,7 +336,7 @@ func (d *draft) changeAll(occ occurrence, ch Change, now time.Time) error {
 	series := old.repeats() || ch.Repeat != nil
 	for i := range d.changed {
 		p := &d.changed[i]
-		text := Change{Title: ch.Title, Location: ch.Location, Description: ch.Description}
+		text := Change{Title: ch.Title, Location: ch.Location, Description: ch.Description, Guests: ch.Guests, By: ch.By}
 		if p != occ.changed {
 			if p.summary != d.main.summary {
 				text.Title = nil
@@ -354,7 +348,7 @@ func (d *draft) changeAll(occ occurrence, ch Change, now time.Time) error {
 				text.Description = nil
 			}
 		}
-		if text != (Change{}) {
+		if text != (Change{By: ch.By}) {
 			p.edit(text, now)
 		}
 	}

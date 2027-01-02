@@ -136,6 +136,9 @@ type messageDTO struct {
 	// forward begins, for the interface to fold it; absent if it has none.
 	Quote   *quoteDTO   `json:"quote,omitempty"`
 	Receipt *receiptDTO `json:"receipt,omitempty"` // read receipts asked for or come back
+	// Invitation is the event the message brings, such as an invitation;
+	// absent if none.
+	Invitation *invitationDTO `json:"invitation,omitempty"`
 	// Trackers is how many tracking pixels the HTML has. They never load,
 	// not even with the images shown.
 	Trackers    int             `json:"trackers,omitempty"`

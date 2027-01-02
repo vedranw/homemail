@@ -68,8 +68,8 @@ func TestEveryTextHasEnglish(t *testing.T) {
 	for _, m := range regexp.MustCompile(`"([a-z]+\.[a-zA-Z]+)"`).FindAllStringSubmatch(string(js), -1) {
 		keys = append(keys, m[1])
 	}
-	// Keys app.js puts together: mailbox.<role>, kind.<kind> and
-	// provider.<id> for the providers whose steps the wizard shows.
+	// Keys app.js puts together: mailbox.<role>, kind.<kind>, provider.<id>
+	// for the providers whose steps the wizard shows, and the answers.
 	for _, role := range []string{"inbox", "flagged", "important", "sent", "drafts", "all", "archive", "junk", "trash"} {
 		keys = append(keys, "mailbox."+role)
 	}
@@ -78,6 +78,13 @@ func TestEveryTextHasEnglish(t *testing.T) {
 	}
 	for _, id := range []string{"gmail", "google-workspace", "microsoft", "yahoo", "aol", "icloud", "gmx", "fastmail"} {
 		keys = append(keys, "provider."+id)
+	}
+	// What a guest answered, in the calendar and on an invitation.
+	for _, answer := range []string{"accepted", "tentative", "declined", "delegated", "needs-action"} {
+		keys = append(keys, "answer."+answer, "invite.replied."+answer)
+		if answer != "delegated" {
+			keys = append(keys, "invite.count."+answer)
+		}
 	}
 	if len(keys) < 100 {
 		t.Fatalf("found only %d keys; has the way of finding them broken?", len(keys))

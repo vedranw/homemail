@@ -207,6 +207,35 @@ func (s *Store) EventsBetween(ctx context.Context, accountIDs []int64, from, to 
 	return list, nil
 }
 
+// EventsWithUID returns the objects in the account's calendars whose text
+// names this UID, those that can be changed first. It looks for the
+// beginning of the line, which a long UID continues on the next; which of
+// them have the UID, whoever asks decides (calendar.UIDOf).
+func (s *Store) EventsWithUID(ctx context.Context, accountID int64, uid string) ([]CalendarEvent, error) {
+	if uid == "" {
+		return nil, nil
+	}
+	start := "UID:" + uid
+	if len(start) > 60 { // a line breaks after 75 bytes at the earliest
+		start = start[:60]
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT `+eventColumns+`
+		FROM calendar_events e
+		JOIN calendars c ON c.id = e.calendar_id
+		WHERE c.account_id = $1 AND position($2::bytea in e.ics) > 0
+		ORDER BY c.read_only, e.id
+		LIMIT 20`, accountID, []byte(start))
+	if err != nil {
+		return nil, fmt.Errorf("find event by uid: %w", err)
+	}
+	list, err := pgx.CollectRows(rows, scanEvent)
+	if err != nil {
+		return nil, fmt.Errorf("find event by uid: %w", err)
+	}
+	return list, nil
+}
+
 const eventColumns = `e.id, e.calendar_id, e.href, e.etag, e.ics`
 
 func scanEvent(row pgx.CollectableRow) (CalendarEvent, error) {

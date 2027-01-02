@@ -5,7 +5,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	netmail "net/mail"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -68,6 +70,13 @@ type occurrenceDTO struct {
 	Repeats   bool   `json:"repeats"`
 	Guests    bool   `json:"guests"` // others are invited, or the user is
 	Tentative bool   `json:"tentative"`
+	// Who invites, and who is invited, the organizer too if the server
+	// writes it so (Google does). Role is the user's: organizer, guest, or
+	// "" for an event without guests; Answer is what they said, as a guest.
+	Organizer *personDTO  `json:"organizer"`
+	Attendees []personDTO `json:"attendees"`
+	Role      string      `json:"role"`
+	Answer    string      `json:"answer,omitempty"`
 	// Occurrence says which of a repeating event this is, for a change of
 	// it; "" for an event that does not repeat, which has no Repeat either.
 	Occurrence string     `json:"occurrence"`
@@ -166,6 +175,20 @@ func (h *handler) listEvents(c *gin.Context) {
 	if skipped > 0 {
 		h.log.Warn("some events cannot be read", "count", skipped)
 	}
+	// Who the user is in each calendar: the account's address.
+	owners := map[int64]calendar.Person{}
+	if len(list) > 0 {
+		cals, err := h.db.ListCalendars(c.Request.Context(), h.myAccountIDs(c))
+		if err != nil {
+			h.internalError(c, "list calendars", err)
+			return
+		}
+		for _, cal := range cals {
+			if a, ok := h.myAccount(c, cal.AccountID); ok {
+				owners[cal.ID] = self(a)
+			}
+		}
+	}
 	dtos := make([]occurrenceDTO, len(list))
 	for i, o := range list {
 		layout := time.RFC3339
@@ -178,6 +201,11 @@ func (h *handler) listEvents(c *gin.Context) {
 			Start: o.Start.Format(layout), End: o.End.Format(layout),
 			AllDay: o.AllDay, Repeats: o.Repeats, Guests: o.Guests, Tentative: o.Tentative,
 			Occurrence: o.ID, Repeat: toRepeatDTO(o.Repeat), Version: o.Version,
+			Organizer: toPersonDTO(o.Organizer), Attendees: toPeopleDTO(o.People),
+		}
+		if o.Guests {
+			role, answer := roleOf(o.Organizer, o.People, owners[o.CalendarID])
+			dtos[i].Role, dtos[i].Answer = role, string(answer)
 		}
 	}
 	c.JSON(http.StatusOK, gin.H{"events": dtos})
@@ -194,6 +222,8 @@ type Calendar interface {
 	Create(ctx context.Context, c store.Calendar, ch calendar.Change) error
 	Change(ctx context.Context, c store.Calendar, e store.CalendarEvent, at calendar.Target, ch calendar.Change) error
 	Delete(ctx context.Context, c store.Calendar, e store.CalendarEvent, at calendar.Target) error
+	// Answer puts the user's answer to an invitation into the event.
+	Answer(ctx context.Context, c store.Calendar, e store.CalendarEvent, a calendar.Answer) error
 }
 
 var _ Calendar = (*calendar.Writer)(nil)
@@ -215,6 +245,9 @@ type eventRequest struct {
 	// also if summer time should one day begin on another date.
 	TZ     string     `json:"tz"`
 	Repeat *repeatDTO `json:"repeat"`
+	// Guests are who is to be invited, the user not among them; [] for
+	// nobody. The calendar server writes to each (Google does).
+	Guests *[]personDTO `json:"guests"`
 
 	// Which event, as GET gave it, and for one that repeats, how much of it.
 	Version    string `json:"version"`
@@ -230,6 +263,14 @@ func (r eventRequest) change(c *gin.Context) (calendar.Change, bool) {
 		return calendar.Change{}, false
 	}
 	ch := calendar.Change{Title: r.Title, Description: r.Description, Location: r.Location, Repeat: repeat}
+	if r.Guests != nil {
+		guests, ok := readGuests(*r.Guests)
+		if !ok {
+			abortWithCode(c, http.StatusBadRequest, "invalid_guest", "guests must be such as [{\"email\": \"jane@example.com\"}], at most 200", nil)
+			return ch, false
+		}
+		ch.Guests = &guests
+	}
 	if r.Start == "" && r.End == "" && !r.AllDay {
 		return ch, true
 	}
@@ -253,6 +294,29 @@ func (r eventRequest) change(c *gin.Context) (calendar.Change, bool) {
 	}
 	ch.Time = &calendar.Time{Start: start, End: end, AllDay: r.AllDay, Zone: loc}
 	return ch, true
+}
+
+// maxNewGuests is how many guests one event may be given here.
+const maxNewGuests = 200
+
+// readGuests reads the guests of a change: addresses, each once, with a
+// name if one is given. ok is false for one that is not an address.
+func readGuests(list []personDTO) (guests []calendar.Person, ok bool) {
+	if len(list) > maxNewGuests {
+		return nil, false
+	}
+	guests = []calendar.Person{}
+	for _, p := range list {
+		email := strings.TrimSpace(p.Email)
+		a, err := netmail.ParseAddress(email)
+		if err != nil || a.Address != email || len(email) > 254 || len(p.Name) > 200 {
+			return nil, false
+		}
+		if !slices.ContainsFunc(guests, func(g calendar.Person) bool { return calendar.SameAddress(g.Email, email) }) {
+			guests = append(guests, calendar.Person{Name: strings.TrimSpace(p.Name), Email: strings.ToLower(email)})
+		}
+	}
+	return guests, true
 }
 
 // createEvent answers POST /api/calendar/events: it puts a new event into
@@ -312,7 +376,7 @@ func (h *handler) updateEvent(c *gin.Context) {
 		return
 	}
 	if ch == (calendar.Change{}) {
-		abortWithError(c, http.StatusBadRequest, "nothing to change: give title, description, location, start and end, or repeat")
+		abortWithError(c, http.StatusBadRequest, "nothing to change: give title, description, location, start and end, repeat, or guests")
 		return
 	}
 	at, ok := target(c, req.Occurrence, req.Scope)
@@ -413,6 +477,8 @@ func (h *handler) calendarError(c *gin.Context, doing string, err error) {
 		abortWithCode(c, http.StatusBadRequest, "event_never", err.Error(), nil)
 	case errors.Is(err, calendar.ErrGuests):
 		abortWithCode(c, http.StatusConflict, "event_guests", err.Error(), nil)
+	case errors.Is(err, calendar.ErrNotInvited):
+		abortWithCode(c, http.StatusConflict, "not_invited", err.Error(), nil)
 	case errors.Is(err, calendar.ErrNotEditable):
 		abortWithCode(c, http.StatusConflict, "event_not_editable", err.Error(), nil)
 	case errors.As(err, &refused), errors.Is(err, caldav.ErrRefused):

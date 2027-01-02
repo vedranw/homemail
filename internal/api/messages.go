@@ -151,6 +151,10 @@ func (h *handler) getMessage(c *gin.Context) {
 		return
 	}
 	dto.Receipt = receipt
+	if dto.Invitation, err = h.invitationInfo(c.Request.Context(), msg, a); err != nil {
+		h.internalError(c, "read the event in a message", err)
+		return
+	}
 	if msg.HTMLBody != "" {
 		_, dto.Trackers = tracking.Strip(msg.HTMLBody)
 	}

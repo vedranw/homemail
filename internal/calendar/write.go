@@ -44,10 +44,14 @@ type Writer struct {
 	// happened, and when the copy turned out to be old. It starts a sync,
 	// which puts right what the Writer could not.
 	Changed func()
+	// Self is the user, by the account's address: the organizer of what
+	// they invite to, or the guest who answers.
+	Self Person
 }
 
 // Create puts a new event into the calendar.
 func (w *Writer) Create(ctx context.Context, c store.Calendar, ch Change) error {
+	ch.By = w.Self
 	uid, ics, err := NewEvent(ch, time.Now())
 	if err != nil {
 		return err
@@ -77,6 +81,7 @@ func (w *Writer) create(ctx context.Context, c store.Calendar, uid string, ics [
 // Change changes the event, or some of its occurrences. Its errors include
 // those of Edit.
 func (w *Writer) Change(ctx context.Context, c store.Calendar, e store.CalendarEvent, at Target, ch Change) error {
+	ch.By = w.Self
 	edited, err := Edit(e.ICS, at, ch, time.Now())
 	if err != nil {
 		return err
@@ -122,7 +127,7 @@ func (w *Writer) update(ctx context.Context, c store.Calendar, e store.CalendarE
 // Delete deletes the event, or some of its occurrences. Its errors include
 // those of Edit.
 func (w *Writer) Delete(ctx context.Context, c store.Calendar, e store.CalendarEvent, at Target) error {
-	left, err := Remove(e.ICS, at, time.Now())
+	left, err := Remove(e.ICS, at, w.Self, time.Now())
 	if err != nil {
 		return err
 	}
@@ -137,6 +142,17 @@ func (w *Writer) Delete(ctx context.Context, c store.Calendar, e store.CalendarE
 		w.Log.Error("delete the copy of an event", "calendar", c.ID, "err", err)
 	}
 	return nil
+}
+
+// Answer puts the user's answer to an invitation into the event, for all
+// its occurrences. Its errors include ErrNotInvited. The calendar server
+// tells the organizer; Google does.
+func (w *Writer) Answer(ctx context.Context, c store.Calendar, e store.CalendarEvent, a Answer) error {
+	ics, err := Reply(e.ICS, w.Self, a, time.Now())
+	if err != nil {
+		return err
+	}
+	return w.update(ctx, c, e, ics)
 }
 
 // outdated brings the copy of an event up to date if err says that it is

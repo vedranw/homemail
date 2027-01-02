@@ -1463,6 +1463,134 @@ body.dragging-account * {
   flex: 1 1 100%; /* the sentence above, the two buttons side by side */
 }
 
+/* The event a mail brings, above its text: what, when, who, and the
+   user's answer. */
+.invitation {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: var(--card);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.invitation[hidden] {
+  display: none;
+}
+
+.invitation p {
+  margin: 0;
+}
+
+.invitation p > .icon,
+.guest-list summary > .icon {
+  margin-right: 0.4rem;
+}
+
+.invitation-head {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.invitation-title {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.invitation.cancelled {
+  border-left-color: var(--muted);
+}
+
+.invitation.cancelled .invitation-title {
+  text-decoration: line-through;
+}
+
+.invitation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin-top: 0.25rem;
+}
+
+.invitation-actions:empty {
+  display: none;
+}
+
+/* Going? Yes Maybe No: the answer given is pressed. */
+.invite-answer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.5rem 0 0;
+}
+
+.invitation .invite-answer {
+  margin: 0;
+}
+
+.invite-answer button {
+  padding: 0.25rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.invite-answer button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--open);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* The guests, folded under "4 guests · 2 yes · 2 awaiting". */
+.guest-list summary {
+  cursor: pointer;
+}
+
+.guest-list ul {
+  margin: 0.3rem 0 0;
+  padding: 0 0 0 1.5rem;
+  list-style: none;
+}
+
+.guest-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  align-items: baseline;
+  padding: 0.1rem 0;
+}
+
+.guest-name {
+  min-width: 0;
+}
+
+.guest-answer {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.guest-answer.answer-accepted {
+  color: light-dark(#15803d, #4ade80);
+}
+
+.guest-answer.answer-declined {
+  color: light-dark(#b91c1c, #f87171);
+}
+
+.calendar-more .guest-list {
+  margin-top: 0.4rem;
+}
+
+.modal label.field small {
+  font-size: 0.8rem;
+}
+
 /* The mail itself, on a card of its own below the headers. Mails written
    in HTML are designed for a white page, so theirs is white also in dark
    mode. */
@@ -2789,7 +2917,7 @@ button.news-unsub {
   background: var(--card);
 }
 
-.calendar-event summary {
+.calendar-event > summary {
   display: grid;
   grid-template-columns: 5.8rem minmax(0, 1fr);
   gap: 0.5rem;
@@ -2800,11 +2928,11 @@ button.news-unsub {
   list-style: none;
 }
 
-.calendar-event summary::-webkit-details-marker {
+.calendar-event > summary::-webkit-details-marker {
   display: none;
 }
 
-.calendar-event summary:hover {
+.calendar-event > summary:hover {
   background: var(--hover);
 }
 
@@ -2816,6 +2944,11 @@ button.news-unsub {
 
 .calendar-what {
   overflow-wrap: anywhere;
+}
+
+.calendar-what .tag {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .calendar-what strong {

@@ -123,8 +123,35 @@ change a sync looks for others.
 
 In the event itself only the lines that change are rewritten. Its reminders,
 the link of a video call and whatever else HomeMail does not know stay as they
-were, and a changed time stays in the time zone the event was made in. Events
-with guests are refused: the calendar server would write to every guest.
+were, and a changed time stays in the time zone the event was made in.
+
+**Guests.** An event with guests names who organizes it (`ORGANIZER`) and who
+is asked (`ATTENDEE`), each with an answer (`PARTSTAT`). Only the organizer
+may change or delete it; HomeMail knows the user by the account's address,
+with Gmail's dots and `+` left out. Adding or taking away guests rewrites only
+their lines; the others keep their answers, and a room or the organizer's own
+line stays. The calendar server then writes to each guest, Google does: it
+sends the invitation, every change and the cancellation itself, and cannot
+be told not to over CalDAV.
+
+**Invitations in mail** (iTIP, RFC 5546) carry the event as a part of type
+`text/calendar`, with a method: `REQUEST` invites or changes, `CANCEL` calls
+off, `REPLY` is a guest's answer. The message view shows what it says and, if
+the event is already in one of the account's calendars (by its `UID`; Google
+puts it there), the answer given there. An answer is only sent when asked
+for, and only to the organizer:
+
+1. If the event is in a calendar of the account, the user's `PARTSTAT` is
+   changed there, in every occurrence, and the calendar server tells the
+   organizer (RFC 6638). The event's version (`SEQUENCE`) stays: an answer
+   is not a change.
+2. If it is not, or the server refuses (it may let only the organizer
+   change it), the answer goes by mail (iMIP, RFC 6047): a `METHOD:REPLY`
+   with the event's `UID` and version and the user alone as a guest, which
+   the organizer's calendar takes in. If the server does not answer at all,
+   nothing goes by mail: the answer may be in the calendar.
+
+HomeMail never puts an event into the calendar by itself, nor answers one.
 
 **A change to an event that repeats** says how much of it is meant. The event
 is one object on the server, a rule (`RRULE`) with its exceptions:

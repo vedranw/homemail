@@ -326,6 +326,10 @@
         <button id="receipt-send" data-testid="receipt-send-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-ok"/></svg><span data-i18n="receipt.send">Send read receipt</span></button>
         <button id="receipt-decline" data-testid="receipt-decline-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg><span data-i18n="receipt.decline">Don't send</span></button>
       </p>
+      <!-- An event the mail brings: an invitation, a change or the end of
+           one, or a guest's answer. HomeMail answers only when asked, and
+           only to the organizer. -->
+      <section id="invitation" data-testid="invitation" class="invitation" hidden></section>
       <p id="images-bar" data-testid="images-bar" class="images-bar" hidden>
         <span data-i18n="msg.imagesBlocked">External images are blocked, so the sender cannot see that you read this.</span>
         <button id="show-images" data-testid="show-images-button" type="button"><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg><span data-i18n="msg.showImages">Show images</span></button>
@@ -734,6 +738,11 @@
       </label>
       <label class="field"><span data-i18n="event.description">Description</span>
         <textarea id="event-description" data-testid="event-description" rows="4" maxlength="8000"></textarea>
+      </label>
+      <label class="field"><span data-i18n="event.guests">Guests</span>
+        <textarea id="event-guests" data-testid="event-guests" rows="2" maxlength="20000" autocomplete="off" spellcheck="false"
+          placeholder="ana@example.com, bob@example.com" aria-describedby="event-guests-hint"></textarea>
+        <small id="event-guests-hint" class="muted" data-i18n="event.guestsHint">The calendar server e-mails each guest the invitation and every change to it; Google does. Only the organizer can change the event.</small>
       </label>
       <p id="event-error" data-testid="event-error" class="form-error" role="alert" hidden></p>
       <div class="modal-actions">

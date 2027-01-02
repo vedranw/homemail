@@ -64,6 +64,8 @@ Maria`,
 			body: "Grandma's bacalhau à Brás, as promised. Don't skip the olives."},
 		{fromName: "Parcel Service", fromAddr: "tracking@parcels.example", to: me, subject: "Your parcel has been delivered", ago: 4 * day, seen: true,
 			body: "Your parcel was delivered to the front door at 14:12."},
+		{fromName: "Sam Rivera", fromAddr: "sam.rivera@example.com", to: me, subject: "Invitation: Board game night", ago: 5 * day, seen: true,
+			body: "Sam Rivera has invited you to Board game night.", invite: &boardGames},
 		{fromName: "Sam Rivera", fromAddr: "sam.rivera@example.com", to: me, subject: "Board game night?", ago: 5*day + hour, seen: true,
 			body: "Friday at mine? I finally got the new expansion."},
 	}

@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -34,6 +35,8 @@ const (
 
 // event is a VEVENT: an event, or one changed occurrence of a repeating one.
 type event struct {
+	uid         string
+	sequence    int // its version (SEQUENCE)
 	summary     string
 	description string
 	location    string
@@ -44,7 +47,11 @@ type event struct {
 	allDay bool
 	length time.Duration // exact; whole days if allDay
 	end    *when         // as it is written, if it is
-	guests bool          // others are invited, or the user is by somebody else
+
+	// Who invites (ORGANIZER) and who is invited (ATTENDEE): others, or the
+	// user by somebody else. Organizer is nil without one.
+	organizer *Person
+	guests    []Person
 
 	// The names of the zones of start and end, as they are written (TZID).
 	startID, endID string
@@ -113,6 +120,7 @@ func parse(ics []byte) (object, error) {
 
 func readEvent(p ical.Props, zs zones) (*event, error) {
 	e := &event{
+		uid:         value(p, "UID"),
 		summary:     text(p, "SUMMARY"),
 		description: text(p, "DESCRIPTION"),
 		location:    text(p, "LOCATION"),
@@ -124,7 +132,8 @@ func readEvent(p ical.Props, zs zones) (*event, error) {
 	}
 	e.start, e.zone, e.allDay = start[0].wall, start[0].zone, start[0].date
 	e.startID = zoneID(p.Get("DTSTART"))
-	e.guests = len(p.Values("ATTENDEE")) > 0
+	e.organizer, e.guests = readPeople(p)
+	e.sequence, _ = strconv.Atoi(value(p, "SEQUENCE"))
 
 	if end := times(p, "DTEND", zs); len(end) > 0 {
 		e.end, e.endID = &end[0], zoneID(p.Get("DTEND"))
@@ -355,7 +364,7 @@ func (o object) regular(wall time.Time) bool {
 func (o object) occurrences(from, to time.Time, reader *time.Location) []Occurrence {
 	var list []Occurrence
 	repeats := o.repeats()
-	guests := slices.ContainsFunc(o.written, func(e *event) bool { return e.guests })
+	guests := slices.ContainsFunc(o.written, func(e *event) bool { return len(e.guests) > 0 })
 	var repeat *Repeat
 	if o.main != nil {
 		repeat = o.main.describeRepeat()
@@ -381,6 +390,8 @@ func (o object) occurrences(from, to time.Time, reader *time.Location) []Occurre
 			AllDay:      e.allDay,
 			Repeats:     repeats,
 			Guests:      guests,
+			Organizer:   e.organizer,
+			People:      e.guests,
 		}
 		if repeats && o.main != nil {
 			occ.ID = o.main.id(regular)

@@ -284,7 +284,7 @@ func TestRemove(t *testing.T) {
 		{Target{"20261201T080000", Following}, nil, nil},
 		{Target{"20261208T080000", All}, nil, nil},
 	} {
-		left, err := Remove(series, tt.target, editedAt)
+		left, err := Remove(series, tt.target, Person{}, editedAt)
 		if err != nil {
 			t.Fatalf("%v: %v", tt.target, err)
 		}
@@ -305,7 +305,7 @@ func TestRemove(t *testing.T) {
 			t.Fatalf("gone before %s", id)
 		}
 		var err error
-		if left, err = Remove(left, Target{id, This}, editedAt); err != nil {
+		if left, err = Remove(left, Target{id, This}, Person{}, editedAt); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -368,7 +368,7 @@ func TestSeriesAtRandom(t *testing.T) {
 			}
 			o := before[rnd.IntN(len(before))]
 			if rnd.IntN(2) == 0 {
-				left, err := Remove(data, Target{o.ID, This}, editedAt)
+				left, err := Remove(data, Target{o.ID, This}, Person{}, editedAt)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -433,7 +433,7 @@ func TestSeriesAtRandom(t *testing.T) {
 		}
 		// What is taken away from here on is what was split off.
 		if scope == Following {
-			left, err := Remove(data, Target{o.ID, Following}, editedAt)
+			left, err := Remove(data, Target{o.ID, Following}, Person{}, editedAt)
 			if err != nil {
 				t.Fatal(err)
 			}

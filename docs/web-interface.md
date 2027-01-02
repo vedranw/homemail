@@ -39,6 +39,16 @@ see [Reaching it from your phone](setup.md#reaching-it-from-your-phone).
   mail, a bar above it asks you: Send read receipt, or Don't send. Nothing
   goes out without your click, and you are asked once per message; never in
   Spam, Trash, Sent or Drafts.
+- **Invitations**: a mail that brings an event, as Google Calendar sends
+  them, gets a card above the text: the title, when and where, who organizes
+  it, and the guests with their answers (a click opens the list). Yes, Maybe
+  and No answer it, the answer you gave pressed; Show in calendar opens the
+  panel at that day, with the event open. The answer goes into your calendar
+  if the event is there, which tells the organizer; otherwise, or if the
+  calendar server will not take it, it goes to the organizer by mail. A
+  short message says which. A cancelled event says so and is crossed out,
+  and a guest's answer to your invitation says, for example, "Ana accepted".
+  Nothing is answered, and nothing put into the calendar, without your click.
 - **On a phone** the mailboxes are a row to swipe, and the list and the
   message take turns.
 - **The address** says what is shown (`#/mailbox/3/message/42`), so the back
@@ -186,14 +196,16 @@ or the arrow keys, and how much the list below shows:
   their events; Whole month and Whole year lead back.
 
 A click on an event shows the rest: the place, the description with its links,
-and which calendar it is in. ↻ marks one that repeats. With more than one
+who organizes it and the guests with their answers, and which calendar it is
+in. ↻ marks one that repeats; Not answered or Not going, one you are invited
+to. With more than one
 calendar, their names are under the days, and a click hides or shows one;
 this browser remembers which are hidden.
 
 **New event** at the top opens a form: the title, whether it takes whole days,
 when it begins and ends, the calendar (the last one you used, if you have
-more than one), the place and a description. It begins with the day chosen
-above. When you move the beginning, the end moves along. How the dates and
+more than one), the place, a description and the guests: their addresses,
+separated by commas. It begins with the day chosen above. When you move the beginning, the end moves along. How the dates and
 hours are written there is up to the browser and its language.
 
 **Repeat** makes it take place again every day, week, month or year, or every
@@ -204,9 +216,15 @@ the day, such as the 31st, there is none.
 An opened event has **Edit** and **Delete**. Both change the account's own
 calendar, so your phone and Google Calendar show it too. If the event was
 changed elsewhere in the meantime, nothing is overwritten: the panel shows it
-as it is now, and you can open it again. An event with guests says that it
-cannot be changed here yet, one in a calendar you can only read, such as
-holidays, has no buttons. An event cannot be moved to another calendar here.
+as it is now, and you can open it again. One in a calendar you can only read,
+such as holidays, has no buttons. An event cannot be moved to another calendar
+here.
+
+**Guests.** Only the organizer can change an event with guests. The calendar
+server writes to each guest about it: Google sends the invitation, every
+change and the cancellation by mail, and this cannot be turned off. An event
+you are invited to has Yes, Maybe and No instead of Edit and Delete, as on an
+invitation in mail.
 
 For an event that repeats, both ask how much of it you mean:
 

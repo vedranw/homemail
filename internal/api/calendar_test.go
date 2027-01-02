@@ -47,9 +47,9 @@ func TestListEvents(t *testing.T) {
 	}}
 	rec := do(t, db, nil, newRequest(http.MethodGet, "/api/calendar/events?from=2026-12-21&to=2026-12-28&tz=Europe/Zagreb", ""))
 	want := `{"events":[{"event":1,"calendar":2,"title":"Dentist","description":"","location":"Main Street 1",` +
-		`"start":"2026-12-21T09:00:00+01:00","end":"2026-12-21T10:00:00+01:00","all_day":false,"repeats":false,"guests":true,"tentative":true,"occurrence":"","repeat":null,"version":"\"v7\""},` +
+		`"start":"2026-12-21T09:00:00+01:00","end":"2026-12-21T10:00:00+01:00","all_day":false,"repeats":false,"guests":true,"tentative":true,"organizer":null,"attendees":[{"name":"","email":"bob@example.com","answer":"needs-action"}],"role":"","occurrence":"","repeat":null,"version":"\"v7\""},` +
 		`{"event":3,"calendar":2,"title":"Eve","description":"Tree","location":"",` +
-		`"start":"2026-12-24","end":"2026-12-25","all_day":true,"repeats":true,"guests":false,"tentative":false,"occurrence":"20261224","repeat":{"freq":"yearly","interval":1},"version":""}]}`
+		`"start":"2026-12-24","end":"2026-12-25","all_day":true,"repeats":true,"guests":false,"tentative":false,"organizer":null,"attendees":[],"role":"","occurrence":"20261224","repeat":{"freq":"yearly","interval":1},"version":""}]}`
 	if rec.Code != http.StatusOK || rec.Body.String() != want {
 		t.Errorf("%d %s\nwant %s", rec.Code, rec.Body, want)
 	}
@@ -94,10 +94,26 @@ func (f *fakeStore) GetEvent(ctx context.Context, id int64) (store.CalendarEvent
 	return store.CalendarEvent{}, store.Calendar{}, store.ErrNotFound
 }
 
+func (f *fakeStore) EventsWithUID(_ context.Context, accountID int64, uid string) ([]store.CalendarEvent, error) {
+	var list []store.CalendarEvent
+	for _, e := range f.calEvents {
+		for _, c := range f.calendars {
+			if c.ID == e.CalendarID && c.AccountID == accountID && strings.Contains(string(e.ICS), "UID:"+uid) {
+				list = append(list, e)
+			}
+		}
+	}
+	return list, nil
+}
+
 // fakeCalendar writes down the changes it is asked for.
 type fakeCalendar struct {
 	did []string
 	err error
+}
+
+func (f *fakeCalendar) Answer(_ context.Context, _ store.Calendar, e store.CalendarEvent, a calendar.Answer) error {
+	return f.note("answer "+string(a), e.ID, calendar.Change{})
 }
 
 func (f *fakeCalendar) note(what string, id int64, ch calendar.Change) error {
@@ -114,6 +130,13 @@ func (f *fakeCalendar) note(what string, id int64, ch calendar.Change) error {
 	}
 	if tm := ch.Time; tm != nil {
 		what += fmt.Sprintf(" %s..%s %v %s", tm.Start.UTC().Format(time.RFC3339), tm.End.UTC().Format(time.RFC3339), tm.AllDay, tm.Zone)
+	}
+	if ch.Guests != nil {
+		var emails []string
+		for _, g := range *ch.Guests {
+			emails = append(emails, strings.TrimSpace(g.Name+" "+g.Email))
+		}
+		what += " guests=[" + strings.Join(emails, ", ") + "]"
 	}
 	f.did = append(f.did, fmt.Sprintf("%d: %s", id, what))
 	return f.err

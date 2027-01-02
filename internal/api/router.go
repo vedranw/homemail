@@ -77,6 +77,7 @@ type Store interface {
 	EventsBetween(ctx context.Context, accountIDs []int64, from, to time.Time) ([]store.CalendarEvent, error)
 	GetCalendar(ctx context.Context, id int64) (store.Calendar, error)
 	GetEvent(ctx context.Context, id int64) (store.CalendarEvent, store.Calendar, error)
+	EventsWithUID(ctx context.Context, accountID int64, uid string) ([]store.CalendarEvent, error)
 
 	SavePushSubscription(ctx context.Context, sessionHash []byte, sub store.PushSubscription) error
 	DeletePushSubscriptionOf(ctx context.Context, sessionHash []byte) error
@@ -263,10 +264,12 @@ func NewRouter(o Options) *gin.Engine {
 	private.POST("/calendar/events", h.createEvent)
 	private.PATCH("/calendar/events/:id", h.updateEvent)
 	private.DELETE("/calendar/events/:id", h.deleteEvent)
+	private.POST("/calendar/events/:id/answer", h.answerEvent)
 	private.GET("/server/mailboxes", h.listServerMailboxes)
 	private.POST("/send", h.send)
 	private.POST("/messages/:id/reply", h.reply)
 	private.POST("/messages/:id/receipt", h.answerReceipt)
+	private.POST("/messages/:id/invitation", h.answerInvitation)
 	private.POST("/sync", h.startSync)
 	private.GET("/sync", h.syncStatus)
 	private.GET("/stats", h.getStats)

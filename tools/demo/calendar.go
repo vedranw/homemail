@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -19,6 +20,21 @@ type event struct {
 	lasts                        time.Duration
 	repeat                       string // an RRULE
 	tentative                    bool
+	uid                          string   // "" for one made of the calendar and the place in it
+	people                       []string // its ORGANIZER and ATTENDEE lines
+}
+
+// boardGames is an event Sam invites Jane to: in her calendar, as Google
+// puts one there, and in the mail of the invitation.
+var boardGames = event{
+	title: "Board game night", location: "Sam's place", day: 2, at: "19:00", lasts: 3 * hour, uid: "board-games",
+	people: []string{
+		"ORGANIZER;CN=Sam Rivera:mailto:sam.rivera@example.com",
+		"ATTENDEE;CN=Sam Rivera;PARTSTAT=ACCEPTED:mailto:sam.rivera@example.com",
+		"ATTENDEE;CN=Jane Doe;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:jane.doe@example.com",
+		"ATTENDEE;CN=Tom Becker;PARTSTAT=ACCEPTED:mailto:tom.becker@example.net",
+		"ATTENDEE;CN=Maria Lopez;PARTSTAT=TENTATIVE:mailto:maria.lopez@example.org",
+	},
 }
 
 // calendars gives the account its calendars, through the same sync as real
@@ -38,6 +54,7 @@ var calendarEvents = map[string][]event{
 		{title: "Dinner with Maria", location: "Casa do Alentejo", day: 0, at: "19:30", lasts: 2 * hour},
 		{title: "Concert", location: "City Hall", day: 9, at: "20:00", lasts: 5 * hour, tentative: true},
 		{title: "Lisbon", location: "Alfama", day: 24, lasts: 5 * day, description: "The flat is booked, the tickets are in the mail from Maria."},
+		boardGames,
 	},
 	"work": {
 		{title: "Standup", day: -60, at: "09:00", lasts: 15 * time.Minute, repeat: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
@@ -70,14 +87,17 @@ func (demoCalendars) Changes(_ context.Context, url, _ string) (caldav.Changes, 
 func (c demoCalendars) Get(_ context.Context, url string, hrefs []string) ([]caldav.Object, []string, error) {
 	var objects []caldav.Object
 	for i, e := range calendarEvents[url] {
-		objects = append(objects, caldav.Object{Href: fmt.Sprint(i), ETag: "1", Data: e.ics(fmt.Sprintf("%s-%d", url, i), c.now)})
+		uid := cmp.Or(e.uid, fmt.Sprintf("%s-%d", url, i))
+		objects = append(objects, caldav.Object{Href: fmt.Sprint(i), ETag: "1", Data: e.ics(uid, "", c.now)})
 	}
 	return objects, nil, nil
 }
 
-// ics writes the event as a calendar server would hand it out. Its times
-// have no zone, so they are those of whoever looks.
-func (e event) ics(uid string, now time.Time) []byte {
+// ics writes the event as a calendar server would hand it out, or with a
+// method as a mail brings it (iTIP). Its times have no zone, so they are
+// those of whoever looks; but those of one with people are in UTC, as
+// invitations are.
+func (e event) ics(uid, method string, now time.Time) []byte {
 	date := now.AddDate(0, 0, e.day)
 	start, end := ";VALUE=DATE:"+date.Format("20060102"), ";VALUE=DATE:"+date.Add(e.lasts).Format("20060102")
 	if e.at != "" {
@@ -85,15 +105,22 @@ func (e event) ics(uid string, now time.Time) []byte {
 		if err != nil {
 			panic(err) // a typo in the list above
 		}
-		const layout = "20060102T150405"
+		layout := "20060102T150405"
+		if len(e.people) > 0 {
+			layout += "Z"
+		}
 		start, end = ":"+at.Format(layout), ":"+at.Add(e.lasts).Format(layout)
 	}
 	text := strings.NewReplacer(`\`, `\\`, ";", `\;`, ",", `\,`, "\n", `\n`)
-	lines := []string{
-		"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HomeMail//demo//EN", "BEGIN:VEVENT",
-		"UID:" + uid + "@example.com", "DTSTAMP:20260101T000000Z", "DTSTART" + start, "DTEND" + end,
-		"SUMMARY:" + text.Replace(e.title),
+	lines := []string{"BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HomeMail//demo//EN"}
+	if method != "" {
+		lines = append(lines, "METHOD:"+method)
 	}
+	lines = append(lines, "BEGIN:VEVENT",
+		"UID:"+uid+"@example.com", "DTSTAMP:20260101T000000Z", "DTSTART"+start, "DTEND"+end,
+		"SUMMARY:"+text.Replace(e.title),
+	)
+	lines = append(lines, e.people...)
 	if e.location != "" {
 		lines = append(lines, "LOCATION:"+text.Replace(e.location))
 	}

@@ -133,6 +133,10 @@ attributes:
 | `toast-notice`, `toast-warning`, `toast-error` | a toast at the bottom right; inside it `toast-text`, `toast-close-button` and `toast-progress` |
 | `home-mailbox-card`, `home-add-account-button` | the cards on the start page |
 | `calendar-event`, `event-edit-button`, `event-delete-button`, `event-locked`, `event-repeats` | an event in the calendar's list, the buttons in it once it is open, in place of them why it cannot be changed, and how it repeats |
+| `invitation-status`, `invitation-title`, `invitation-when`, `invitation-newer`, `invitation-show-button` | in the card of an invitation above a message (`invitation`): what it is, the title, when, that the calendar has a later version, and Show in calendar |
+| `event-organizer`, `guest-count`, `guest`, `guest-answer` | who organizes an event, on the card or in the calendar; the summary that opens the guests, each guest (`title` is the address) and their answer |
+| `invite-answer`, `answer-accepted-button`, `answer-tentative-button`, `answer-declined-button` | Yes, Maybe and No, on the card or in an event one is invited to; the answer given has `aria-pressed="true"` |
+| `event-my-answer` | Not answered or Not going, next to the title of an event one is invited to |
 | `scope-dialog`, `scope-this`, `scope-following`, `scope-all`, `scope-ok-button` | the question how much of a repeating event to change or delete, and its answers |
 | `account-card`, `account-remove-button`, `account-move-up-button`, `account-move-down-button`, `account-save-sent` | an account on the Accounts page; the last is its "Keep a copy of sent mail in Sent" box |
 | `user-card`, `user-reset-password-button`, `user-remove-button` | a user on the Users page; `data-username` is their name |

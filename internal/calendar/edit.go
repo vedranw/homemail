@@ -29,9 +29,9 @@ var (
 	ErrRule = errors.New("a series with this repeat rule cannot be moved to another day")
 	// ErrNever is for a change after which nothing would be left.
 	ErrNever = errors.New("the event would never take place")
-	// An event with guests is not only the user's: the server sends every
-	// guest an e-mail about a change.
-	ErrGuests = errors.New("events with guests cannot be changed yet")
+	// ErrGuests is for an event with guests that somebody else organizes:
+	// the user can only answer.
+	ErrGuests = errors.New("only the organizer can change an event with guests")
 	// ErrNotEditable is for one that is not as an event should be.
 	ErrNotEditable = errors.New("this event cannot be changed")
 )
@@ -45,6 +45,14 @@ type Change struct {
 	// Repeat is how the event is to repeat, for a single one too. It is only
 	// for a change of all occurrences, or of the following ones.
 	Repeat *Repeat
+	// Guests are who is to be invited, the organizer not among them; none
+	// makes it an event of the user alone. The calendar server sends each an
+	// e-mail about it, Google does.
+	Guests *[]Person
+
+	// By is the user who makes the change: only the organizer may change an
+	// event with guests, and new guests are invited in their name.
+	By Person
 }
 
 // Time is when an event takes place.
@@ -119,7 +127,7 @@ func newUID() string {
 // above.
 func Edit(ics []byte, at Target, ch Change, now time.Time) (e Edited, err error) {
 	defer guard(&err)
-	d, occ, err := aim(ics, &at)
+	d, occ, err := aim(ics, &at, ch.By)
 	if err != nil {
 		return Edited{}, err
 	}
@@ -153,10 +161,11 @@ func Edit(ics []byte, at Target, ch Change, now time.Time) (e Edited, err error)
 }
 
 // Remove returns the event without these occurrences, or nil if none is
-// left. Its errors are the ones above.
-func Remove(ics []byte, at Target, now time.Time) (left []byte, err error) {
+// left. by is the user, who must organize it if it has guests. Its errors
+// are the ones above.
+func Remove(ics []byte, at Target, by Person, now time.Time) (left []byte, err error) {
 	defer guard(&err)
-	d, occ, err := aim(ics, &at)
+	d, occ, err := aim(ics, &at, by)
 	if err != nil {
 		return nil, err
 	}
@@ -181,13 +190,16 @@ func Remove(ics []byte, at Target, now time.Time) (left []byte, err error) {
 	return d.ics(), nil
 }
 
-// aim reads an event to change and finds the occurrence. It puts the scope
-// right: what does not repeat, or not before this occurrence, is changed as a
-// whole.
-func aim(ics []byte, at *Target) (*draft, occurrence, error) {
+// aim reads an event that by is to change and finds the occurrence. It puts
+// the scope right: what does not repeat, or not before this occurrence, is
+// changed as a whole.
+func aim(ics []byte, at *Target, by Person) (*draft, occurrence, error) {
 	d, err := open(ics)
 	if err != nil {
 		return nil, occurrence{}, err
+	}
+	if !d.organizedBy(by) {
+		return nil, occurrence{}, ErrGuests
 	}
 	if !d.object().repeats() {
 		at.Scope = All
@@ -287,6 +299,9 @@ func change(lines []string, ch Change, start, end clock, now time.Time) []string
 			begins = start.write("DTSTART", tm.Start, tm.Zone)
 		}
 		lines = setTimes(lines, begins, *tm, end)
+	}
+	if g := ch.Guests; g != nil {
+		lines = setGuests(lines, *g, ch.By)
 	}
 	return touch(lines, now)
 }

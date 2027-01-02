@@ -100,7 +100,7 @@ func startAccount(ctx context.Context, acct accounts.Account, cfg config.Config,
 		calendarWriter = &calendar.Writer{Server: cals.client, Copy: st, Log: logger, Changed: func() {
 			cals.changed(calendar.Result{}) // for the other open pages
 			r.calendars.Start()
-		}}
+		}, Self: calendar.Person{Email: strings.ToLower(acct.Address())}}
 	}
 	r.runner = syncer.NewRunner(ctx, func(ctx context.Context) (syncer.Result, error) {
 		res, err := mailSync(ctx)

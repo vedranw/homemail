@@ -265,12 +265,12 @@ func TestNotEditable(t *testing.T) {
 		if _, err := Edit(tt.ics, Target{}, Change{Title: ptr("x")}, editedAt); !errors.Is(err, tt.want) {
 			t.Errorf("%s: %v, want %v", tt.name, err, tt.want)
 		}
-		if _, err := Remove(tt.ics, Target{}, editedAt); !errors.Is(err, tt.want) {
+		if _, err := Remove(tt.ics, Target{}, Person{}, editedAt); !errors.Is(err, tt.want) {
 			t.Errorf("%s: Remove: %v, want %v", tt.name, err, tt.want)
 		}
 	}
 	// The rules of a time zone are not the event's.
-	if left, err := Remove(googleEvent, Target{}, editedAt); err != nil || left != nil {
+	if left, err := Remove(googleEvent, Target{}, Person{}, editedAt); err != nil || left != nil {
 		t.Errorf("Google's event: %s, %v; want it gone", left, err)
 	}
 }
